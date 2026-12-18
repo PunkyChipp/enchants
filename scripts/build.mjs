@@ -49,7 +49,7 @@ const authTag = cipher.getAuthTag();
 const combined = Buffer.concat([encrypted, authTag]);
 
 const payload = {
-  v: 3,
+  v: 4,
   alg: 'AES-256-GCM',
   kdf: 'PBKDF2-SHA256',
   iter: ITERATIONS,
@@ -208,7 +208,7 @@ const gateHtml = `<!DOCTYPE html>
   <script id="encrypted-payload" type="application/json">${JSON.stringify(payload)}</script>
   <script>
     (function () {
-      const SESSION_KEY = 'ps99_enchants_session_pass';
+      const SESSION_KEY = 'vault_session_key_v4';
       const payload = JSON.parse(document.getElementById('encrypted-payload').textContent);
       const form = document.getElementById('unlock-form');
       const input = document.getElementById('passphrase');
