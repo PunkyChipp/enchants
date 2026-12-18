@@ -21,6 +21,7 @@ const shellHtml = fs.readFileSync(path.join(srcDir, 'index.html'), 'utf8');
 const cssContent = fs.readFileSync(path.join(srcDir, 'styles.css'), 'utf8');
 const jsFiles = [
   'api.js',
+  'ps99-mechanics.js',
   'analyzer.js',
   'views-war.js',
   'views-scouting.js',
@@ -48,7 +49,7 @@ const authTag = cipher.getAuthTag();
 const combined = Buffer.concat([encrypted, authTag]);
 
 const payload = {
-  v: 2,
+  v: 3,
   alg: 'AES-256-GCM',
   kdf: 'PBKDF2-SHA256',
   iter: ITERATIONS,
