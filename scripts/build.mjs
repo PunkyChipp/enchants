@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
-const srcPath = path.join(rootDir, 'src', 'app.html');
+const srcDir = path.join(rootDir, 'src');
 const outPath = path.join(rootDir, 'index.html');
 
 const rawPassphrase = process.env.SITE_PASSPHRASE;
@@ -16,8 +16,27 @@ if (!rawPassphrase || rawPassphrase.trim().length < 8) {
 }
 const passphrase = rawPassphrase.trim().toLowerCase();
 
+// Assemble modular source files into a single self-contained HTML bundle before encryption
+const shellHtml = fs.readFileSync(path.join(srcDir, 'index.html'), 'utf8');
+const cssContent = fs.readFileSync(path.join(srcDir, 'styles.css'), 'utf8');
+const jsFiles = [
+  'api.js',
+  'analyzer.js',
+  'views-war.js',
+  'views-scouting.js',
+  'views-optimizer.js',
+  'views-leagues.js',
+  'app.js',
+];
+const jsBundle = jsFiles
+  .map(f => `/* === ${f} === */\n` + fs.readFileSync(path.join(srcDir, 'js', f), 'utf8'))
+  .join('\n\n');
+
+const plaintext = shellHtml
+  .replace('<!--INLINE_CSS-->', () => `<style>\n${cssContent}\n</style>`)
+  .replace('<!--INLINE_JS-->', () => `<script>\n${jsBundle}\n</script>`);
+
 const ITERATIONS = 600000;
-const plaintext = fs.readFileSync(srcPath, 'utf8');
 const salt = crypto.randomBytes(16);
 const iv = crypto.randomBytes(12);
 
@@ -29,7 +48,7 @@ const authTag = cipher.getAuthTag();
 const combined = Buffer.concat([encrypted, authTag]);
 
 const payload = {
-  v: 1,
+  v: 2,
   alg: 'AES-256-GCM',
   kdf: 'PBKDF2-SHA256',
   iter: ITERATIONS,
@@ -44,6 +63,7 @@ const gateHtml = `<!DOCTYPE html>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23111622'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='34' fill='%2338bdf8'>🔒</text></svg>" />
   <title>Protected Access</title>
   <style>
     :root {
@@ -266,7 +286,6 @@ const gateHtml = `<!DOCTYPE html>
         attemptUnlock(pass, remember.checked);
       });
 
-      // Auto-unlock if user already unlocked in this tab
       try {
         const saved = sessionStorage.getItem(SESSION_KEY);
         if (saved) {
@@ -280,4 +299,4 @@ const gateHtml = `<!DOCTYPE html>
 `;
 
 fs.writeFileSync(outPath, gateHtml, 'utf8');
-console.log(`Encrypted ${srcPath} (${plaintext.length} bytes) -> ${outPath} (${gateHtml.length} bytes)`);
+console.log(`Bundled & encrypted ${jsFiles.length} JS modules + CSS (${plaintext.length} bytes) -> ${outPath} (${gateHtml.length} bytes)`);
