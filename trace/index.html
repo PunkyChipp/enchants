@@ -421,9 +421,9 @@
         <p class="desc">Generates a read-only BIG Games OAuth link for your friend. Once he approves on <code>db.biggames.io</code>, his private trades, booth sales, mail, and inventory load here automatically.</p>
 
         <div class="field">
-          <label for="backend-url">OAuth Backend URL</label>
+          <label for="backend-url">Local Backend URL (no tunnel needed!)</label>
           <div class="row">
-            <input id="backend-url" type="url" placeholder="https://your-tracer-backend.run.app" />
+            <input id="backend-url" type="url" placeholder="http://localhost:8080" value="http://localhost:8080" />
             <button id="check-backend-btn" type="button" class="secondary shrink">Check</button>
           </div>
           <div id="redirect-hint" style="font-size:0.76rem;color:var(--muted);margin-top:5px;"></div>
@@ -1254,13 +1254,129 @@
         });
       });
 
+      // --- Zero-Tunnel Friend OAuth Callback Mode (?code=...&state=... or ?error=...) ---
+      async function handleFriendOAuthCallback(urlParams) {
+        const code = urlParams.get('code');
+        const state = urlParams.get('state');
+        const oauthErr = urlParams.get('error');
+        if (!code && !oauthErr) return false;
+
+        // Strip one-time code from URL bar immediately
+        history.replaceState(null, '', location.pathname);
+
+        const container = document.querySelector('.container');
+        const card = el('main', {
+          class: 'card',
+          style: 'max-width:480px;margin:48px auto;text-align:center;padding:28px;',
+        });
+        container.replaceChildren(card);
+
+        const renderCard = (badgeText, badgeColor, title, msg, extraEl = null) => {
+          const items = [
+            el('div', {
+              style: `width:52px;height:52px;border-radius:50%;margin:0 auto 16px;display:grid;place-items:center;font-size:24px;font-weight:700;color:${badgeColor};border:2px solid ${badgeColor};background:rgba(255,255,255,0.04);`,
+              text: badgeText,
+            }),
+            el('h1', { style: 'margin:0 0 8px;font-size:1.25rem;', text: title }),
+            el('p', { style: 'margin:0 0 14px;color:var(--muted);font-size:0.9rem;', text: msg }),
+          ];
+          if (extraEl) items.push(extraEl);
+          card.replaceChildren(...items);
+        };
+
+        if (oauthErr) {
+          renderCard('!', 'var(--danger)', 'Authorization Cancelled', `BIG Games returned: ${oauthErr}. No data was shared.`);
+          return true;
+        }
+
+        const parts = String(state || '').split('.');
+        const relayTopic = parts.length >= 3 ? parts[2] : '';
+        const manualBox = () => {
+          const bundle = `${state}|${code}`;
+          const copyBtn = el('button', {
+            type: 'button',
+            text: 'Copy Code for Your Friend',
+            onclick: async () => {
+              await navigator.clipboard.writeText(bundle);
+              copyBtn.textContent = 'Copied!';
+            },
+          });
+          return el('div', { style: 'margin-top:12px;text-align:left;' }, [
+            el('div', { class: 'invite-url', text: bundle }),
+            copyBtn,
+          ]);
+        };
+
+        if (!relayTopic) {
+          renderCard('!', 'var(--amber)', 'Almost Done', 'Send this one-time code to your friend within 5 minutes:', manualBox());
+          return true;
+        }
+
+        renderCard('…', 'var(--accent)', 'Linking Your Account…', 'Sending your approval to your friend’s tracer. This usually takes ~5 seconds.');
+
+        const rid = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        const since = Math.floor(Date.now() / 1000) - 5;
+        const relayUrl = `https://ntfy.sh/${encodeURIComponent(relayTopic)}`;
+
+        try {
+          const postResp = await fetch(relayUrl, {
+            method: 'POST',
+            body: JSON.stringify({ rid, state, code }),
+          });
+          if (!postResp.ok) throw new Error(`Relay HTTP ${postResp.status}`);
+        } catch {
+          renderCard('!', 'var(--amber)', 'Almost Done', 'Could not reach the automatic relay. Copy this code and send it to your friend within 5 minutes:', manualBox());
+          return true;
+        }
+
+        // Poll ntfy for ACK from friend's local server
+        for (let i = 0; i < 24; i++) {
+          await new Promise(r => setTimeout(r, 2500));
+          try {
+            const pollResp = await fetch(`${relayUrl}/json?poll=1&since=${since}`, { cache: 'no-store' });
+            if (!pollResp.ok) continue;
+            const text = await pollResp.text();
+            for (const line of text.split('\n')) {
+              if (!line.trim()) continue;
+              let outer;
+              try { outer = JSON.parse(line); } catch { continue; }
+              if (outer.event !== 'message' || !outer.message) continue;
+              let msg;
+              try { msg = JSON.parse(outer.message); } catch { continue; }
+              if (msg && msg.ack === rid) {
+                if (msg.ok) {
+                  const s = msg.summary || {};
+                  const detail = el('div', {
+                    class: 'invite-url',
+                    style: 'color:var(--green);',
+                    text: `Loaded ${s.tradesCount ?? 0} trades · ${s.boothCount ?? 0} booth · ${s.mailCount ?? 0} mail. You can revoke access anytime at db.biggames.io → Connected Apps.`,
+                  });
+                  renderCard('✓', 'var(--green)', 'Account Linked (Read-Only)', 'You can close this tab now — your friend’s tracer has your history and is tracing your pets.', detail);
+                } else {
+                  renderCard('!', 'var(--danger)', 'Linking Failed', msg.error || 'Token exchange failed. Ask your friend to check their BIG Games keys and send a fresh link.');
+                }
+                return true;
+              }
+            }
+          } catch {}
+        }
+
+        renderCard('!', 'var(--amber)', 'Waiting Timed Out', 'Your friend’s local backend did not confirm yet. Make sure they have node server.mjs running, or send them this code:', manualBox());
+        return true;
+      }
+
       // Hydrate saved state & query params
       const urlParams = new URLSearchParams(location.search);
-      const savedBackend = urlParams.get('backend') || localStorage.getItem(STORAGE_BACKEND) || '';
-      if (savedBackend) {
-        backendInput.value = savedBackend;
-        checkBackend();
+      if (urlParams.has('code') || urlParams.has('error')) {
+        handleFriendOAuthCallback(urlParams);
+        return;
       }
+
+      const rawSaved = urlParams.get('backend') || localStorage.getItem(STORAGE_BACKEND) || 'http://localhost:8080';
+      const savedBackend = /trycloudflare\.com|lhr\.life/.test(rawSaved) ? 'http://localhost:8080' : rawSaved;
+      backendInput.value = savedBackend;
+      checkBackend();
+
       try {
         const savedInv = JSON.parse(localStorage.getItem(STORAGE_INVITE) || 'null');
         if (savedInv && savedInv.inviteId) {

@@ -9,6 +9,8 @@ const CLIENT_ID = (process.env.BIG_GAMES_CLIENT_ID || '').trim();
 const CLIENT_SECRET = (process.env.BIG_GAMES_CLIENT_SECRET || '').trim();
 const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
 const FRONTEND_URL = (process.env.FRONTEND_URL || 'https://highereconomicsrevision.co.uk/enchants/trace/').trim();
+const REDIRECT_URI = (process.env.REDIRECT_URI || FRONTEND_URL).trim();
+const NTFY_BASE = (process.env.NTFY_BASE || 'https://ntfy.sh').trim().replace(/\/+$/, '');
 const DATA_FILE = process.env.DATA_FILE || '/tmp/ps99-oauth-tracer-store.json';
 
 const BIG_GAMES_OAUTH_AUTHORIZE = 'https://db.biggames.io/oauth/authorize';
@@ -762,6 +764,112 @@ function renderCallbackPage({ ok, title, message, detail }) {
 </html>`;
 }
 
+// --- Zero-Tunnel OAuth Exchange & ntfy.sh Relay Poller ---
+async function completeOAuthExchange({ invite, code, codeVerifier, state, redirectUri = REDIRECT_URI }) {
+  const basic = Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64');
+  const formBody = new URLSearchParams({
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: redirectUri,
+    code_verifier: codeVerifier,
+  });
+
+  const tokenResp = await fetch(BIG_GAMES_OAUTH_TOKEN, {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${basic}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json',
+    },
+    body: formBody.toString(),
+  });
+
+  const tokenJson = await tokenResp.json().catch(() => ({}));
+  if (!tokenResp.ok || !tokenJson.access_token) {
+    const errMsg = tokenJson.error_description || tokenJson.error || `HTTP ${tokenResp.status}`;
+    invite.lastError = errMsg;
+    return { ok: false, error: errMsg };
+  }
+
+  pendingStates.delete(state);
+  const expiresIn = Number(tokenJson.expires_in || 2592000);
+  invite.linked = true;
+  invite.linkedAt = new Date().toISOString();
+  invite.expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
+  invite.scopes = String(tokenJson.scope || OAUTH_SCOPES).split(/\s+/).filter(Boolean);
+  invite.accessToken = tokenJson.access_token;
+  invite.lastError = null;
+
+  const snap = await fetchAuthenticatedAccount(invite.accessToken);
+  invite.cachedAccount = snap;
+  saveStore();
+
+  const summary = {
+    tradesCount: snap.results?.trades?.entries?.length ?? 0,
+    boothCount: snap.results?.booth?.entries?.length ?? 0,
+    mailCount: snap.results?.mail?.entries?.length ?? 0,
+    inventoryCount: snap.results?.inventory?.items?.length ?? 0,
+  };
+  console.log(`[oauth] Linked invite ${invite.inviteId} (${invite.label}): ${summary.tradesCount} trades, ${summary.boothCount} booth, ${summary.mailCount} mail`);
+  return { ok: true, summary };
+}
+
+function startRelayPoller(fullState, inviteId, codeVerifier, relayTopic) {
+  const startedAt = Math.floor(Date.now() / 1000) - 5;
+  const deadline = Date.now() + 15 * 60 * 1000;
+  const seenRids = new Set();
+
+  const tick = async () => {
+    const invite = invites.get(inviteId);
+    if (!invite || invite.linked || Date.now() > deadline) return;
+    try {
+      const resp = await fetch(`${NTFY_BASE}/${encodeURIComponent(relayTopic)}/json?poll=1&since=${startedAt}`, {
+        headers: { Accept: 'application/x-ndjson' },
+      });
+      if (resp.ok) {
+        const text = await resp.text();
+        for (const line of text.split('\n')) {
+          if (!line.trim()) continue;
+          let outer;
+          try { outer = JSON.parse(line); } catch { continue; }
+          if (outer.event !== 'message' || !outer.message) continue;
+          let msg;
+          try { msg = JSON.parse(outer.message); } catch { continue; }
+          if (!msg || !msg.code || msg.state !== fullState) continue;
+          if (msg.rid && seenRids.has(msg.rid)) continue;
+          if (msg.rid) seenRids.add(msg.rid);
+
+          const resEx = await completeOAuthExchange({
+            invite,
+            code: String(msg.code),
+            codeVerifier,
+            state: fullState,
+            redirectUri: REDIRECT_URI,
+          });
+
+          // Send ACK back to friend's browser via ntfy
+          await fetch(`${NTFY_BASE}/${encodeURIComponent(relayTopic)}`, {
+            method: 'POST',
+            body: JSON.stringify({
+              ack: msg.rid || 'ok',
+              ok: resEx.ok,
+              error: resEx.error || null,
+              summary: resEx.summary || null,
+            }),
+          }).catch(() => {});
+
+          if (resEx.ok) return;
+        }
+      }
+    } catch {
+      // Transient network error, retry next tick
+    }
+    setTimeout(tick, 2500);
+  };
+
+  setTimeout(tick, 2500);
+}
+
 // --- HTTP Server ---
 const server = http.createServer(async (req, res) => {
   try {
@@ -777,23 +885,41 @@ const server = http.createServer(async (req, res) => {
 
     // 1. Health & setup check
     if (req.method === 'GET' && (pathname === '/' || pathname === '/health')) {
-      const baseUrl = getBaseUrl(req);
       return sendJson(req, res, 200, {
         status: 'ok',
         service: 'ps99-oauth-tracer-backend',
         oauthConfigured: Boolean(CLIENT_ID && CLIENT_SECRET),
-        redirectUri: `${baseUrl}/oauth/callback`,
+        redirectUri: REDIRECT_URI,
         scopes: OAUTH_SCOPES.split(' '),
         activeInvites: invites.size,
       });
     }
 
-    // 2. Create shareable friend invite link
+    // 2. Create shareable friend invite link (zero-tunnel via static redirectUri + ntfy relay)
     if (req.method === 'POST' && pathname === '/api/invites') {
       const body = await readJsonBody(req);
+      if (!CLIENT_ID || !CLIENT_SECRET) {
+        return sendJson(req, res, 503, {
+          status: 'error',
+          error: 'BIG_GAMES_CLIENT_ID and BIG_GAMES_CLIENT_SECRET must be set before generating links.',
+        });
+      }
       const inviteId = randomToken(9);
       const ownerSecret = randomToken(24);
-      const baseUrl = getBaseUrl(req);
+      const codeVerifier = randomToken(64);
+      const codeChallenge = sha256B64url(codeVerifier);
+      const stateToken = randomToken(12);
+      const relayTopic = 'ps99tr-' + crypto.randomBytes(10).toString('hex');
+      const fullState = `${inviteId}.${stateToken}.${relayTopic}`;
+
+      const authUrl = new URL(BIG_GAMES_OAUTH_AUTHORIZE);
+      authUrl.searchParams.set('client_id', CLIENT_ID);
+      authUrl.searchParams.set('redirect_uri', REDIRECT_URI);
+      authUrl.searchParams.set('scope', OAUTH_SCOPES);
+      authUrl.searchParams.set('code_challenge', codeChallenge);
+      authUrl.searchParams.set('code_challenge_method', 'S256');
+      authUrl.searchParams.set('state', fullState);
+
       const record = {
         inviteId,
         ownerSecret,
@@ -805,22 +931,58 @@ const server = http.createServer(async (req, res) => {
         scopes: [],
         accessToken: null,
         cachedAccount: null,
+        relayTopic,
+        lastError: null,
       };
       invites.set(inviteId, record);
+      pendingStates.set(fullState, { inviteId, codeVerifier, relayTopic, createdAt: Date.now() });
       saveStore();
+
+      // Start background outbound poller on ntfy.sh (no inbound tunnel required!)
+      startRelayPoller(fullState, inviteId, codeVerifier, relayTopic);
 
       return sendJson(req, res, 201, {
         status: 'ok',
         inviteId,
         ownerSecret,
         label: record.label,
-        oauthConfigured: Boolean(CLIENT_ID && CLIENT_SECRET),
-        friendAuthUrl: `${baseUrl}/auth/start?invite=${encodeURIComponent(inviteId)}`,
-        redirectUri: `${baseUrl}/oauth/callback`,
+        oauthConfigured: true,
+        friendAuthUrl: authUrl.toString(),
+        redirectUri: REDIRECT_URI,
       });
     }
 
-    // 3. Friend clicks link -> redirect to BIG Games OAuth 2.0 + PKCE
+    // 2b. Manual fallback code exchange (if relay was blocked)
+    const completeMatch = pathname.match(/^\/api\/invites\/([A-Za-z0-9_-]+)\/complete$/);
+    if (req.method === 'POST' && completeMatch) {
+      const inviteId = completeMatch[1];
+      const invite = invites.get(inviteId);
+      if (!invite) return sendJson(req, res, 404, { status: 'error', error: 'Invite not found' });
+      if (!checkOwnerSecret(invite, req, parsedUrl)) {
+        return sendJson(req, res, 403, { status: 'error', error: 'Invalid owner secret' });
+      }
+      const body = await readJsonBody(req);
+      let code = String(body.code || '').trim();
+      let state = String(body.state || '').trim();
+      if (body.bundle && !code) {
+        const parts = String(body.bundle).trim().split('|');
+        if (parts.length === 2) {
+          state = parts[0].trim();
+          code = parts[1].trim();
+        }
+      }
+      const pending = pendingStates.get(state);
+      if (!pending || pending.inviteId !== inviteId || !code) {
+        return sendJson(req, res, 400, { status: 'error', error: 'Invalid or expired state/code' });
+      }
+      const resEx = await completeOAuthExchange({ invite, code, codeVerifier: pending.codeVerifier, state });
+      if (!resEx.ok) {
+        return sendJson(req, res, 400, { status: 'error', error: resEx.error });
+      }
+      return sendJson(req, res, 200, { status: 'ok', summary: resEx.summary });
+    }
+
+    // 3. Legacy /auth/start route (still works if someone hits backend directly)
     if (req.method === 'GET' && pathname === '/auth/start') {
       const inviteId = parsedUrl.searchParams.get('invite') || '';
       const invite = invites.get(inviteId);
@@ -842,8 +1004,7 @@ const server = http.createServer(async (req, res) => {
           renderCallbackPage({
             ok: false,
             title: 'OAuth Not Configured Yet',
-            message: 'The site owner has not set BIG_GAMES_CLIENT_ID and BIG_GAMES_CLIENT_SECRET on the backend yet.',
-            detail: `Register an app at db.biggames.io/settings/developer-apps with Redirect URI: ${getBaseUrl(req)}/oauth/callback`,
+            message: 'Set BIG_GAMES_CLIENT_ID and BIG_GAMES_CLIENT_SECRET on the backend.',
           })
         );
       }
