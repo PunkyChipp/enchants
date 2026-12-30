@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23111622'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='32' fill='%2338bdf8'>🔍</text></svg>" />
+  <title>PS99 Stolen Pet &amp; Trade Tracer · /enchants</title>
+  <style>
+    :root {
+      --bg: #080b11;
+      --panel: #111622;
+      --panel-2: #0d121d;
+      --border: #232c40;
+      --text: #e6edf7;
+      --muted: #8b98b1;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --danger: #f87171;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.11), transparent 40%),
+        radial-gradient(circle at 85% 90%, rgba(167, 139, 250, 0.10), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.5;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 22px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.3rem;
+      letter-spacing: -0.01em;
+    }
+    .subtitle {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .back-link {
+      font-size: 0.84rem;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: rgba(17, 22, 34, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+    }
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card .desc {
+      margin: 0 0 16px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    input[type="text"],
+    input[type="url"],
+    input[type="number"],
+    input[type="datetime-local"],
+    select {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #0a0e17;
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .field { margin-bottom: 12px; }
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .row > * { flex: 1; min-width: 120px; }
+    .row .shrink { flex: 0 0 auto; min-width: auto; }
+
+    button {
+      padding: 9px 15px;
+      border: 0;
+      border-radius: 9px;
+      background: var(--accent);
+      color: #06131f;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary {
+      background: #1b2436;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover { background: #243049; }
+    button.danger {
+      background: rgba(248, 113, 113, 0.16);
+      color: var(--danger);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #0d1320;
+      color: var(--muted);
+    }
+    .pill.ok { color: var(--green); border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.1); }
+    .pill.warn { color: var(--amber); border-color: rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.1); }
+    .pill.bad { color: var(--danger); border-color: rgba(248, 113, 113, 0.35); background: rgba(248, 113, 113, 0.1); }
+    .pill.info { color: var(--accent); border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.1); }
+    .pill.purple { color: var(--purple); border-color: rgba(167, 139, 250, 0.35); background: rgba(167, 139, 250, 0.1); }
+
+    .invite-box {
+      margin-top: 14px;
+      padding: 13px;
+      border-radius: 10px;
+      background: #0a0e17;
+      border: 1px solid var(--border);
+    }
+    .invite-url {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      word-break: break-all;
+      color: var(--accent);
+      margin: 6px 0 10px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: #111827;
+      border: 1px solid #1e293b;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.84rem;
+      color: var(--text);
+      margin: 6px 0;
+      cursor: pointer;
+    }
+    .checkbox-row input { width: auto; }
+
+    .status-banner {
+      margin: 14px 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      display: none;
+    }
+    .status-banner.show { display: block; }
+    .status-banner.error { border-color: rgba(248, 113, 113, 0.5); color: #fecaca; background: rgba(248, 113, 113, 0.1); }
+    .status-banner.ok { border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; background: rgba(52, 211, 153, 0.08); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin: 18px 0;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .kpi .k-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .k-val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 18px 0 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 7px 14px;
+    }
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    /* Responsive table (Modern Web Guidance pattern) */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(620px, 75vh);
+      container-type: inline-size;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--panel);
+    }
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.84rem;
+    }
+    caption {
+      text-align: left;
+      padding: 12px 14px;
+      font-weight: 600;
+      color: var(--muted);
+      font-size: 0.82rem;
+      border-bottom: 1px solid var(--border);
+    }
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: #0d1320;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid rgba(35, 44, 64, 0.65);
+      vertical-align: top;
+    }
+    thead th {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    tbody th {
+      font-weight: 600;
+      background: var(--panel);
+      white-space: nowrap;
+    }
+    tbody tr:hover td, tbody tr:hover th { background: rgba(56, 189, 248, 0.05); }
+
+    @container (width < 680px) {
+      table, thead, tbody, tr, th, td { display: block; }
+      thead { display: none; }
+      tr {
+        margin: 10px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      tbody th {
+        background: #0d1320;
+        border-bottom: 1px solid var(--border);
+      }
+      td::before {
+        content: attr(data-label) ": ";
+        font-weight: 600;
+        color: var(--muted);
+      }
+    }
+
+    .chain-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+    }
+    .chain-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .chain-steps {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+    }
+    .hop-box {
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: #0a0e17;
+      border: 1px solid var(--border);
+    }
+    .hop-arrow { color: var(--muted); font-size: 0.78rem; }
+
+    .hop-section { margin-bottom: 18px; }
+    .hop-section h3 {
+      margin: 0 0 10px;
+      font-size: 0.95rem;
+      color: var(--accent);
+    }
+    .node-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 12px;
+    }
+    .node-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .node-card.private { border-color: rgba(248, 113, 113, 0.35); }
+    .node-card.holding { border-color: rgba(52, 211, 153, 0.5); }
+
+    details.api-note {
+      margin-top: 22px;
+      background: rgba(17, 22, 34, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+    details.api-note summary {
+      cursor: pointer;
+      color: var(--text);
+      font-weight: 600;
+    }
+    .hidden { display: none !important; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82em; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🔍</div>
+        <div>
+          <h1>PS99 Stolen Pet &amp; Multi-Hop Trade Tracer</h1>
+          <p class="subtitle">Official BIG Games OAuth 2.0 friend-linking + multi-hop tracking across Trades, Booth, Mail &amp; Inventory</p>
+        </div>
+      </div>
+      <a class="back-link" href="../">← Back to /enchants</a>
+    </header>
+
+    <div class="grid-2">
+      <!-- Card 1: OAuth Friend Invite Link -->
+      <section class="card" aria-labelledby="oauth-heading">
+        <h2 id="oauth-heading">1. Send Friend an OAuth Link <span id="backend-pill" class="pill">Not Connected</span></h2>
+        <p class="desc">Generates a read-only BIG Games OAuth link for your friend. Once he approves on <code>db.biggames.io</code>, his private trades, booth sales, mail, and inventory load here automatically.</p>
+
+        <div class="field">
+          <label for="backend-url">OAuth Backend URL</label>
+          <div class="row">
+            <input id="backend-url" type="url" placeholder="https://your-tracer-backend.run.app" />
+            <button id="check-backend-btn" type="button" class="secondary shrink">Check</button>
+          </div>
+          <div id="redirect-hint" style="font-size:0.76rem;color:var(--muted);margin-top:5px;"></div>
+        </div>
+
+        <div class="field">
+          <label for="friend-label">Friend Name / Roblox Username (for labeling)</label>
+          <div class="row">
+            <input id="friend-label" type="text" placeholder="e.g. FriendsUsername" />
+            <button id="create-invite-btn" type="button" class="shrink">Generate Friend Link</button>
+          </div>
+        </div>
+
+        <div id="invite-box" class="invite-box hidden">
+          <div class="row" style="justify-content:space-between;align-items:center;">
+            <strong style="font-size:0.86rem;">Shareable Link for Your Friend</strong>
+            <span id="invite-status-pill" class="pill warn">Waiting for approval…</span>
+          </div>
+          <div id="invite-url-text" class="invite-url"></div>
+          <div class="row">
+            <button id="copy-invite-btn" type="button" class="shrink">Copy Friend Link</button>
+            <button id="poll-now-btn" type="button" class="secondary shrink">Refresh Status</button>
+            <button id="trace-oauth-btn" type="button" class="shrink hidden">Trace Linked Account</button>
+            <button id="clear-invite-btn" type="button" class="danger shrink">Clear</button>
+          </div>
+          <div id="invite-summary" style="font-size:0.78rem;color:var(--muted);margin-top:8px;"></div>
+        </div>
+      </section>
+
+      <!-- Card 2: Instant Public Trace & Trace Filters -->
+      <section class="card" aria-labelledby="public-heading">
+        <h2 id="public-heading">2. Trace Settings &amp; Instant Public Lookup</h2>
+        <p class="desc">Trace a suspect or public profile immediately without OAuth, or tune depth &amp; filters for your friend’s linked account.</p>
+
+        <div class="field">
+          <label for="public-slug">Roblox Username or User ID (Public Trace)</label>
+          <div class="row">
+            <input id="public-slug" type="text" placeholder="e.g. username or 123456789" />
+            <button id="trace-public-btn" type="button" class="shrink">Trace Public Profile</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="max-hops">Max Hops (1–5)</label>
+            <select id="max-hops">
+              <option value="2">2 hops (Fast)</option>
+              <option value="3" selected>3 hops (Recommended)</option>
+              <option value="4">4 hops (Deep)</option>
+              <option value="5">5 hops (Max)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="item-query">Filter Pet / Item / Player (optional)</label>
+            <input id="item-query" type="text" placeholder="e.g. Titanic, Huge, Rainbow" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="since-dt">Only Transfers After (optional)</label>
+          <input id="since-dt" type="datetime-local" />
+        </div>
+
+        <label class="checkbox-row">
+          <input id="suspicious-only" type="checkbox" />
+          <span>Only trace suspicious / one-sided drains (high RAP given for little/nothing)</span>
+        </label>
+        <label class="checkbox-row">
+          <input id="include-diamonds" type="checkbox" checked />
+          <span>Include Diamond transfers</span>
+        </label>
+      </section>
+    </div>
+
+    <div id="status-banner" class="status-banner" role="status" aria-live="polite"></div>
+
+    <!-- Results Area -->
+    <section id="results-section" class="hidden" aria-label="Trace Results">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-top:8px;">
+        <div>
+          <h2 id="results-title" style="margin:0;font-size:1.15rem;">Trace Results</h2>
+          <p id="results-subtitle" class="subtitle"></p>
+        </div>
+        <div class="row shrink">
+          <button id="export-md-btn" type="button" class="secondary shrink">Copy Evidence Report</button>
+          <button id="export-json-btn" type="button" class="secondary shrink">Download JSON</button>
+        </div>
+      </div>
+
+      <div id="kpi-grid" class="kpi-grid"></div>
+
+      <div class="tabs" role="tablist" aria-label="Trace Views">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="pets">Pet Trails</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="accounts">Accounts by Hop</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="ledger">All Transfers (Ledger)</button>
+      </div>
+
+      <div id="tab-pets"></div>
+      <div id="tab-accounts" class="hidden"></div>
+      <div id="tab-ledger" class="hidden"></div>
+    </section>
+
+    <details class="api-note">
+      <summary>Why per-pet ownership history (_uq / _ol) no longer exists &amp; how this tracer works</summary>
+      <p>
+        In BIG Games’ official PS99 v1 API (<code>ps99.biggamesapi.io</code>), the internal <code>_uq</code>, <code>_cu</code> (original creator), and <code>_ol</code> (full ownership chain) save fields are stripped server-side at the parser boundary across all endpoints (only <code>createdAt</code> is published, and only on inventory items).
+      </p>
+      <p>
+        Instead, this tool uses BIG Games’ official read-only OAuth 2.0 scopes to pull your friend’s complete <strong>Trades</strong>, <strong>Booth</strong>, <strong>Mail</strong>, and <strong>Inventory</strong> logs, extracts every recipient’s Roblox User ID, and runs a multi-hop breadth-first search through every recipient’s public profile (<code>/v1/players/:uid</code>) — matching exact pet IDs, variants, and timestamps to show who still holds each pet or which private account the trail stopped at.
+      </p>
+    </details>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_BACKEND = 'ps99_tracer_backend_url_v1';
+      const STORAGE_INVITE = 'ps99_tracer_active_invite_v1';
+
+      const $ = id => document.getElementById(id);
+      const backendInput = $('backend-url');
+      const backendPill = $('backend-pill');
+      const redirectHint = $('redirect-hint');
+      const friendLabelInput = $('friend-label');
+      const inviteBox = $('invite-box');
+      const inviteUrlText = $('invite-url-text');
+      const inviteStatusPill = $('invite-status-pill');
+      const inviteSummary = $('invite-summary');
+      const traceOauthBtn = $('trace-oauth-btn');
+      const statusBanner = $('status-banner');
+      const resultsSection = $('results-section');
+
+      let activeInvite = null;
+      let pollTimer = null;
+      let lastTrace = null;
+
+      function formatCompact(n) {
+        const num = Number(n || 0);
+        if (num >= 1e12) return (num / 1e12).toFixed(2) + 'T';
+        if (num >= 1e9) return (num / 1e9).toFixed(2) + 'B';
+        if (num >= 1e6) return (num / 1e6).toFixed(2) + 'M';
+        if (num >= 1e3) return (num / 1e3).toFixed(1) + 'K';
+        return String(Math.round(num));
+      }
+
+      function formatTime(unixSec) {
+        if (!unixSec) return '—';
+        return new Date(unixSec * 1000).toLocaleString();
+      }
+
+      function showBanner(msg, type = '') {
+        statusBanner.textContent = msg;
+        statusBanner.className = 'status-banner show' + (type ? ' ' + type : '');
+      }
+
+      function clearBanner() {
+        statusBanner.className = 'status-banner';
+        statusBanner.textContent = '';
+      }
+
+      function el(tag, attrs = {}, children = []) {
+        const node = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v === null || v === undefined) continue;
+          if (k === 'class') node.className = v;
+          else if (k === 'text') node.textContent = String(v);
+          else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v);
+          else node.setAttribute(k, String(v));
+        }
+        for (const child of Array.isArray(children) ? children : [children]) {
+          if (child === null || child === undefined) continue;
+          node.appendChild(typeof child === 'string' ? document.createTextNode(child) : child);
+        }
+        return node;
+      }
+
+      function getBackendBase() {
+        return backendInput.value.trim().replace(/\/+$/, '');
+      }
+
+      async function checkBackend() {
+        const base = getBackendBase();
+        if (!base) {
+          backendPill.className = 'pill';
+          backendPill.textContent = 'Not Connected';
+          redirectHint.textContent = '';
+          return false;
+        }
+        localStorage.setItem(STORAGE_BACKEND, base);
+        backendPill.className = 'pill warn';
+        backendPill.textContent = 'Checking…';
+        try {
+          const resp = await fetch(`${base}/health`);
+          const data = await resp.json();
+          if (!resp.ok || data.status !== 'ok') throw new Error('Health check failed');
+          if (data.oauthConfigured) {
+            backendPill.className = 'pill ok';
+            backendPill.textContent = 'OAuth Ready';
+            redirectHint.textContent = `Redirect URI: ${data.redirectUri}`;
+          } else {
+            backendPill.className = 'pill warn';
+            backendPill.textContent = 'Online (Needs OAuth Keys)';
+            redirectHint.textContent = `Set BIG_GAMES_CLIENT_ID & SECRET on backend. Redirect URI: ${data.redirectUri}`;
+          }
+          return true;
+        } catch (err) {
+          backendPill.className = 'pill bad';
+          backendPill.textContent = 'Unreachable';
+          redirectHint.textContent = `Could not reach ${base}/health (${err.message})`;
+          return false;
+        }
+      }
+
+      function renderInviteBox() {
+        if (!activeInvite) {
+          inviteBox.classList.add('hidden');
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+          return;
+        }
+        inviteBox.classList.remove('hidden');
+        inviteUrlText.textContent = activeInvite.friendAuthUrl;
+        if (activeInvite.linked) {
+          inviteStatusPill.className = 'pill ok';
+          inviteStatusPill.textContent = 'Linked ✓';
+          traceOauthBtn.classList.remove('hidden');
+          const s = activeInvite.summary || {};
+          inviteSummary.textContent = `Ready to trace (${activeInvite.label}) · ${s.tradesCount ?? 0} trades · ${s.boothCount ?? 0} booth · ${s.mailCount ?? 0} mail · ${s.inventoryCount ?? 0} inventory stacks`;
+        } else {
+          inviteStatusPill.className = 'pill warn';
+          inviteStatusPill.textContent = 'Waiting for friend to approve…';
+          traceOauthBtn.classList.add('hidden');
+          inviteSummary.textContent = 'Send the link above to your friend. Status auto-refreshes every 5 seconds.';
+        }
+      }
+
+      async function pollInviteStatus() {
+        if (!activeInvite) return;
+        const base = activeInvite.backendBase || getBackendBase();
+        if (!base) return;
+        try {
+          const resp = await fetch(`${base}/api/invites/${encodeURIComponent(activeInvite.inviteId)}/status`, {
+            headers: { 'X-Owner-Secret': activeInvite.ownerSecret },
+          });
+          if (!resp.ok) return;
+          const data = await resp.json();
+          if (data.status === 'ok') {
+            const wasLinked = activeInvite.linked;
+            activeInvite.linked = Boolean(data.linked);
+            activeInvite.summary = data.summary;
+            localStorage.setItem(STORAGE_INVITE, JSON.stringify(activeInvite));
+            renderInviteBox();
+            if (activeInvite.linked && pollTimer) {
+              clearInterval(pollTimer);
+              pollTimer = null;
+              if (!wasLinked) {
+                showBanner('Your friend linked their BIG Games account! Running full multi-hop trace…', 'ok');
+                runTrace({ mode: 'oauth' });
+              }
+            }
+          }
+        } catch {
+          // Ignore transient poll failures
+        }
+      }
+
+      function startPolling() {
+        if (pollTimer) clearInterval(pollTimer);
+        if (activeInvite && !activeInvite.linked) {
+          pollTimer = setInterval(pollInviteStatus, 5000);
+        }
+      }
+
+      async function createInvite() {
+        const base = getBackendBase();
+        if (!base) {
+          showBanner('Enter your OAuth Backend URL first (or use Instant Public Lookup on the right).', 'error');
+          return;
+        }
+        clearBanner();
+        const btn = $('create-invite-btn');
+        btn.disabled = true;
+        try {
+          const resp = await fetch(`${base}/api/invites`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ label: friendLabelInput.value.trim() || 'Beamed Friend' }),
+          });
+          const data = await resp.json();
+          if (!resp.ok || data.status !== 'ok') {
+            throw new Error(data.error || `HTTP ${resp.status}`);
+          }
+          activeInvite = {
+            backendBase: base,
+            inviteId: data.inviteId,
+            ownerSecret: data.ownerSecret,
+            label: data.label,
+            friendAuthUrl: data.friendAuthUrl,
+            linked: false,
+            summary: null,
+          };
+          localStorage.setItem(STORAGE_INVITE, JSON.stringify(activeInvite));
+          renderInviteBox();
+          startPolling();
+          showBanner(
+            data.oauthConfigured
+              ? 'Friend OAuth link created! Copy it and send it to your friend.'
+              : 'Link created, but remember to set BIG_GAMES_CLIENT_ID & BIG_GAMES_CLIENT_SECRET on your backend before your friend clicks it.',
+            data.oauthConfigured ? 'ok' : ''
+          );
+        } catch (err) {
+          showBanner(`Failed to create invite link: ${err.message}`, 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      function getTraceOptions() {
+        const sinceVal = $('since-dt').value;
+        const sinceTimestamp = sinceVal ? Math.floor(new Date(sinceVal).getTime() / 1000) : 0;
+        return {
+          maxHops: Number($('max-hops').value || 3),
+          itemQuery: $('item-query').value.trim(),
+          sinceTimestamp,
+          suspiciousOnly: $('suspicious-only').checked,
+          includeDiamonds: $('include-diamonds').checked,
+        };
+      }
+
+      async function runTrace({ mode, slugOverride }) {
+        const opts = getTraceOptions();
+        const base = getBackendBase();
+
+        if (mode === 'oauth') {
+          if (!activeInvite || !activeInvite.linked) {
+            showBanner('Wait for your friend to click the OAuth link and approve first.', 'error');
+            return;
+          }
+          showBanner('Running multi-hop trace from your friend’s OAuth-linked account across trades, booth, mail & counterparties…');
+          try {
+            const resp = await fetch(`${activeInvite.backendBase || base}/api/trace`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Owner-Secret': activeInvite.ownerSecret,
+              },
+              body: JSON.stringify({
+                inviteId: activeInvite.inviteId,
+                victimName: activeInvite.label,
+                ...opts,
+              }),
+            });
+            const data = await resp.json();
+            if (!resp.ok || data.status !== 'ok') throw new Error(data.error || `HTTP ${resp.status}`);
+            lastTrace = data.trace;
+            renderTrace(lastTrace);
+            showBanner(`Trace complete: ${lastTrace.stats.nodesVisited} accounts scanned across ${lastTrace.stats.maxHopReached} hop(s).`, 'ok');
+          } catch (err) {
+            showBanner(`Trace failed: ${err.message}`, 'error');
+          }
+          return;
+        }
+
+        // Public mode
+        const slug = (slugOverride || $('public-slug').value).trim();
+        if (!slug) {
+          showBanner('Enter a Roblox username or User ID to trace.', 'error');
+          return;
+        }
+        $('public-slug').value = slug;
+        showBanner(`Tracing public profile "${slug}" up to ${opts.maxHops} hops…`);
+
+        try {
+          if (base) {
+            const resp = await fetch(`${base}/api/trace`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ publicSlug: slug, ...opts }),
+            });
+            const data = await resp.json();
+            if (!resp.ok || data.status !== 'ok') throw new Error(data.error || `HTTP ${resp.status}`);
+            lastTrace = data.trace;
+            renderTrace(lastTrace);
+            showBanner(`Public trace complete: ${lastTrace.stats.nodesVisited} accounts scanned.`, 'ok');
+          } else {
+            // Direct browser fallback to ps99.biggamesapi.io
+            const trace = await runBrowserPublicTrace(slug, opts);
+            lastTrace = trace;
+            renderTrace(lastTrace);
+            showBanner(`Public trace complete (direct browser mode): ${lastTrace.stats.nodesVisited} accounts scanned.`, 'ok');
+          }
+        } catch (err) {
+          showBanner(`Public trace failed: ${err.message}`, 'error');
+        }
+      }
+
+      // Direct browser fallback if no backend URL is set yet
+      async function runBrowserPublicTrace(slug, opts) {
+        const fetchPlayer = async s => {
+          const r = await fetch(`https://ps99.biggamesapi.io/v1/players/${encodeURIComponent(s)}?include=profile,inventory,trades,booth,mail`);
+          if (r.status === 404) return { found: false, error: 'Private or not linked on db.biggames.io' };
+          const j = await r.json();
+          if (!r.ok || j.status !== 'ok') return { found: false, error: j.error?.message || `HTTP ${r.status}` };
+          return { found: true, account: j.data.account, views: j.data.views || {} };
+        };
+
+        const root = await fetchPlayer(slug);
+        if (!root.found) throw new Error(root.error);
+
+        const normItem = it => {
+          const raw = it.rawData || {};
+          const variant = it.variant || (raw.sh && raw.pt === 2 ? 'Shiny Rainbow' : raw.sh && raw.pt === 1 ? 'Shiny Golden' : raw.pt === 2 ? 'Rainbow' : raw.pt === 1 ? 'Golden' : raw.sh ? 'Shiny' : 'Regular');
+          const id = String(it.id || it.displayName || 'Unknown');
+          const tier = it.tier ?? raw.tn ?? null;
+          const count = Number(it.count ?? raw._am ?? 1) || 1;
+          const rap = Number(it.rap || 0) || 0;
+          return {
+            id, displayName: String(it.displayName || id), variant, tier, count, rap, totalRap: rap * count,
+            isHighTierPet: /^(huge|titanic|gargantuan)\b/i.test(id),
+            createdAt: raw.createdAt ?? null,
+            sig: `${id.toLowerCase()}::${variant.toLowerCase()}::${tier ?? ''}`,
+          };
+        };
+
+        const extractOut = (uid, name, views) => {
+          const evs = [];
+          const trades = views.trades?.available ? (views.trades.data?.entries || []) : [];
+          trades.forEach((t, i) => {
+            const given = (t.given || []).map(normItem);
+            if (!given.length) return;
+            const received = (t.received || []).map(normItem);
+            const gRap = given.reduce((s, x) => s + (x.id.toLowerCase() === 'diamonds' ? x.count : x.totalRap), 0);
+            const rRap = received.reduce((s, x) => s + (x.id.toLowerCase() === 'diamonds' ? x.count : x.totalRap), 0);
+            const susp = (gRap >= 5e6 && rRap <= gRap * 0.2) || (given.some(x => x.isHighTierPet) && rRap <= gRap * 0.25);
+            evs.push({
+              id: `t-${uid}-${t.timestamp}-${i}`, channel: 'trade', timestamp: Number(t.timestamp || 0),
+              fromUid: String(uid), fromName: name, toUid: String(t.otherParty?.uid || ''),
+              toName: String(t.otherParty?.displayName || t.otherParty?.uid || 'Unknown'),
+              items: given, totalRap: gRap, receivedRap: rRap, diamonds: 0,
+              suspicious: susp, suspicionReason: susp ? 'One-sided trade' : '',
+            });
+          });
+          const booth = views.booth?.available ? (views.booth.data?.entries || []) : [];
+          booth.forEach((b, i) => {
+            if (b.kind !== 'sale' && !(b.given && b.given.length)) return;
+            const given = (b.given || []).map(normItem);
+            const gRap = given.reduce((s, x) => s + x.totalRap, 0);
+            evs.push({
+              id: `b-${uid}-${b.timestamp}-${i}`, channel: 'booth', timestamp: Number(b.timestamp || 0),
+              fromUid: String(uid), fromName: name, toUid: String(b.otherParty?.uid || ''),
+              toName: String(b.otherParty?.displayName || b.otherParty?.uid || 'Unknown'),
+              items: given, totalRap: gRap, receivedRap: 0, diamonds: 0, suspicious: false, suspicionReason: '',
+            });
+          });
+          const mail = views.mail?.available ? (views.mail.data?.entries || []) : [];
+          mail.forEach((m, i) => {
+            const rUid = m.receiver?.uid != null ? String(m.receiver.uid) : '';
+            if (!rUid || rUid === String(uid)) return;
+            const items = m.item ? [normItem(m.item)] : [];
+            const diamonds = Number(m.diamonds || 0) || 0;
+            if (!items.length && diamonds <= 0) return;
+            const totalRap = items.reduce((s, x) => s + x.totalRap, 0) + diamonds;
+            evs.push({
+              id: `m-${m.uuid || i}`, channel: 'mail', timestamp: Number(m.timestamp || 0),
+              fromUid: String(uid), fromName: name, toUid: rUid, toName: String(m.receiver?.displayName || rUid),
+              items, totalRap, receivedRap: 0, diamonds, suspicious: items.some(x => x.isHighTierPet) || diamonds >= 10e6,
+              suspicionReason: 'Outgoing mail transfer',
+            });
+          });
+          return evs;
+        };
+
+        const rootUid = String(root.account?.robloxUserId || slug);
+        const rootName = String(root.account?.displayName || root.account?.username || slug);
+        const nodes = new Map([[rootUid, {
+          uid: rootUid, displayName: rootName, hop: 0, status: 'victim',
+          publicViews: root.account?.publicViews || {}, stillHolding: [],
+          totalIncomingRap: 0, totalOutgoingRap: 0,
+          robloxUrl: /^\d+$/.test(rootUid) ? `https://www.roblox.com/users/${rootUid}/profile` : null,
+          bigGamesUrl: `https://db.biggames.io/players/${encodeURIComponent(root.account?.username || rootUid)}`,
+        }]]);
+        const trackedMap = new Map();
+        const allEdges = [];
+        const q = opts.itemQuery.toLowerCase();
+
+        let rootEvs = extractOut(rootUid, rootName, root.views);
+        if (opts.sinceTimestamp) rootEvs = rootEvs.filter(e => e.timestamp >= opts.sinceTimestamp);
+        if (opts.suspiciousOnly) rootEvs = rootEvs.filter(e => e.suspicious);
+        if (q) rootEvs = rootEvs.filter(e => e.items.some(i => i.displayName.toLowerCase().includes(q) || i.variant.toLowerCase().includes(q)) || e.toName.toLowerCase().includes(q));
+
+        let frontier = new Map();
+        const visited = new Set([rootUid]);
+
+        for (const ev of rootEvs) {
+          allEdges.push({ ...ev, hop: 1, matchedItems: ev.items });
+          nodes.get(rootUid).totalOutgoingRap += ev.totalRap;
+          for (const it of ev.items) {
+            if (!trackedMap.has(it.sig)) {
+              trackedMap.set(it.sig, { ...it, events: [], currentHolders: [] });
+            }
+            trackedMap.get(it.sig).events.push({ hop: 1, channel: ev.channel, timestamp: ev.timestamp, fromUid: ev.fromUid, fromName: ev.fromName, toUid: ev.toUid, toName: ev.toName, count: it.count });
+          }
+          if (ev.toUid && ev.toUid !== rootUid) {
+            const f = frontier.get(ev.toUid) || { uid: ev.toUid, displayName: ev.toName, earliestAt: ev.timestamp, sigs: new Set(), incomingRap: 0 };
+            f.earliestAt = Math.min(f.earliestAt, ev.timestamp);
+            f.incomingRap += ev.totalRap;
+            ev.items.forEach(i => f.sigs.add(i.sig));
+            frontier.set(ev.toUid, f);
+          }
+        }
+
+        const maxHops = Math.min(Math.max(opts.maxHops, 1), 4);
+        for (let hop = 1; hop <= maxHops && frontier.size > 0; hop++) {
+          const next = new Map();
+          const batch = Array.from(frontier.values()).slice(0, 15);
+          for (const target of batch) {
+            visited.add(target.uid);
+            const p = await fetchPlayer(target.uid);
+            const name = p.account?.displayName || p.account?.username || target.displayName;
+            const inv = p.views?.inventory?.available ? (p.views.inventory.data?.items || []).map(normItem) : [];
+            const held = inv.filter(i => target.sigs.has(i.sig));
+            held.forEach(h => trackedMap.get(h.sig)?.currentHolders.push({ uid: target.uid, displayName: name, hop, count: h.count, createdAt: h.createdAt }));
+            const hasTx = Boolean(p.views?.trades?.available || p.views?.booth?.available || p.views?.mail?.available);
+            const node = {
+              uid: target.uid, displayName: name, hop,
+              status: p.found ? (hasTx ? 'public' : 'partial') : 'private',
+              publicViews: p.account?.publicViews || {}, stillHolding: held,
+              totalIncomingRap: target.incomingRap, totalOutgoingRap: 0,
+              robloxUrl: /^\d+$/.test(target.uid) ? `https://www.roblox.com/users/${target.uid}/profile` : null,
+              bigGamesUrl: `https://db.biggames.io/players/${encodeURIComponent(p.account?.username || target.uid)}`,
+            };
+            nodes.set(target.uid, node);
+            if (!p.found || !hasTx || hop >= maxHops) continue;
+            const outs = extractOut(target.uid, name, p.views);
+            for (const ev of outs) {
+              if (ev.timestamp < target.earliestAt - 120) continue;
+              const matched = ev.items.filter(i => target.sigs.has(i.sig));
+              if (!matched.length) continue;
+              allEdges.push({ ...ev, hop: hop + 1, matchedItems: matched });
+              node.totalOutgoingRap += ev.totalRap;
+              matched.forEach(it => trackedMap.get(it.sig)?.events.push({ hop: hop + 1, channel: ev.channel, timestamp: ev.timestamp, fromUid: target.uid, fromName: name, toUid: ev.toUid, toName: ev.toName, count: it.count }));
+              if (ev.toUid && !visited.has(ev.toUid)) {
+                const nf = next.get(ev.toUid) || { uid: ev.toUid, displayName: ev.toName, earliestAt: ev.timestamp, sigs: new Set(), incomingRap: 0 };
+                nf.earliestAt = Math.min(nf.earliestAt, ev.timestamp);
+                nf.incomingRap += ev.totalRap;
+                matched.forEach(i => nf.sigs.add(i.sig));
+                next.set(ev.toUid, nf);
+              }
+            }
+          }
+          frontier = next;
+        }
+
+        const nodeList = Array.from(nodes.values());
+        return {
+          root: { uid: rootUid, displayName: rootName, source: 'public-direct', fetchedAt: new Date().toISOString() },
+          stats: {
+            nodesVisited: nodeList.length,
+            publicNodes: nodeList.filter(n => n.status === 'public' || n.status === 'partial').length,
+            privateDeadEnds: nodeList.filter(n => n.status === 'private').length,
+            totalEdges: allEdges.length,
+            totalDrainedRap: nodes.get(rootUid).totalOutgoingRap,
+            stillHeldCount: nodeList.reduce((s, n) => s + n.stillHolding.length, 0),
+            maxHopReached: nodeList.reduce((m, n) => Math.max(m, n.hop), 0),
+          },
+          nodes: nodeList,
+          edges: allEdges,
+          trackedItems: Array.from(trackedMap.values()).sort((a, b) => b.rap - a.rap),
+        };
+      }
+
+      function renderTrace(trace) {
+        resultsSection.classList.remove('hidden');
+        $('results-title').textContent = `Trace: ${trace.root.displayName}`;
+        $('results-subtitle').textContent = `Source: ${trace.root.source} · Snapshot: ${new Date(trace.root.fetchedAt).toLocaleString()}`;
+
+        // KPIs
+        const kpiGrid = $('kpi-grid');
+        kpiGrid.replaceChildren(
+          kpiCard('Outgoing RAP', formatCompact(trace.stats.totalDrainedRap), 'var(--danger)'),
+          kpiCard('Accounts Touched', trace.stats.nodesVisited, 'var(--accent)'),
+          kpiCard('Public Profiles Traced', trace.stats.publicNodes, 'var(--green)'),
+          kpiCard('Private Dead-Ends', trace.stats.privateDeadEnds, 'var(--amber)'),
+          kpiCard('Pets Still Held', trace.stats.stillHeldCount, 'var(--purple)'),
+          kpiCard('Transfer Hops Found', trace.stats.totalEdges, 'var(--text)')
+        );
+
+        renderPetTrails(trace);
+        renderAccountsByHop(trace);
+        renderLedgerTable(trace);
+      }
+
+      function kpiCard(label, val, color) {
+        return el('div', { class: 'kpi' }, [
+          el('div', { class: 'k-label', text: label }),
+          el('div', { class: 'k-val', style: `color:${color}`, text: val }),
+        ]);
+      }
+
+      function renderPetTrails(trace) {
+        const container = $('tab-pets');
+        if (!trace.trackedItems.length) {
+          container.replaceChildren(el('div', { class: 'card', text: 'No outgoing pets/items matched your current filters.' }));
+          return;
+        }
+        const nodesByUid = new Map(trace.nodes.map(n => [n.uid, n]));
+        const cards = trace.trackedItems.map(item => {
+          const badges = [
+            el('span', { class: 'pill info', text: item.variant }),
+            item.rap ? el('span', { class: 'pill', text: `RAP ${formatCompact(item.rap)}` }) : null,
+            item.isHighTierPet ? el('span', { class: 'pill purple', text: 'High-Tier Pet' }) : null,
+          ];
+          if (item.currentHolders?.length) {
+            badges.push(el('span', { class: 'pill ok', text: `STILL HELD (${item.currentHolders.length})` }));
+          }
+
+          const sortedEvents = [...item.events].sort((a, b) => a.hop - b.hop || a.timestamp - b.timestamp);
+          const steps = [];
+          sortedEvents.forEach((ev, idx) => {
+            if (idx === 0) {
+              steps.push(el('span', { class: 'hop-box', text: ev.fromName }));
+            }
+            steps.push(el('span', { class: 'hop-arrow', text: `—[H${ev.hop} ${ev.channel} · ${formatTime(ev.timestamp)}]→` }));
+            const toNode = nodesByUid.get(ev.toUid);
+            const tag = toNode?.status === 'private' ? ' (Private)' : '';
+            const link = toNode?.robloxUrl
+              ? el('a', { href: toNode.robloxUrl, target: '_blank', rel: 'noopener', text: `${ev.toName}${tag}` })
+              : document.createTextNode(`${ev.toName}${tag}`);
+            steps.push(el('span', { class: 'hop-box' }, [link]));
+          });
+
+          const children = [
+            el('div', { class: 'chain-header' }, [
+              el('strong', { text: item.displayName }),
+              el('div', { class: 'row shrink' }, badges.filter(Boolean)),
+            ]),
+            el('div', { class: 'chain-steps' }, steps),
+          ];
+
+          if (item.currentHolders?.length) {
+            const holderList = item.currentHolders.map(h => {
+              const created = h.createdAt ? ` · hatched ${formatTime(h.createdAt)}` : '';
+              return `${h.displayName} (UID ${h.uid}, Hop ${h.hop}, x${h.count}${created})`;
+            }).join(' | ');
+            children.push(el('div', { style: 'margin-top:8px;font-size:0.8rem;color:var(--green);', text: `Confirmed in current inventory: ${holderList}` }));
+          }
+
+          return el('div', { class: 'chain-card' }, children);
+        });
+
+        container.replaceChildren(...cards);
+      }
+
+      function renderAccountsByHop(trace) {
+        const container = $('tab-accounts');
+        const byHop = new Map();
+        for (const n of trace.nodes) {
+          if (!byHop.has(n.hop)) byHop.set(n.hop, []);
+          byHop.get(n.hop).push(n);
+        }
+        const sections = [];
+        for (const [hop, list] of Array.from(byHop.entries()).sort((a, b) => a[0] - b[0])) {
+          const cards = list.map(n => {
+            const statusClass = n.status === 'victim' ? 'info' : n.status === 'public' ? 'ok' : n.status === 'partial' ? 'warn' : 'bad';
+            const cardClass = 'node-card' + (n.stillHolding.length ? ' holding' : n.status === 'private' ? ' private' : '');
+
+            const links = [];
+            if (n.robloxUrl) links.push(el('a', { href: n.robloxUrl, target: '_blank', rel: 'noopener', text: 'Roblox Profile' }));
+            if (n.bigGamesUrl) links.push(el('a', { href: n.bigGamesUrl, target: '_blank', rel: 'noopener', text: 'BIG Games DB' }));
+            if (n.hop > 0 && n.status !== 'private') {
+              links.push(el('button', {
+                type: 'button', class: 'secondary', style: 'padding:4px 8px;font-size:0.75rem;',
+                text: 'Trace From Here',
+                onclick: () => runTrace({ mode: 'public', slugOverride: n.uid }),
+              }));
+            }
+
+            const body = [
+              el('div', { class: 'row', style: 'justify-content:space-between;align-items:center;margin-bottom:6px;' }, [
+                el('strong', { text: n.displayName }),
+                el('span', { class: `pill ${statusClass}`, text: n.status }),
+              ]),
+              el('div', { class: 'mono', style: 'color:var(--muted);margin-bottom:8px;', text: `Roblox UID: ${n.uid}` }),
+              el('div', { style: 'font-size:0.82rem;margin-bottom:8px;', text: `In: ${formatCompact(n.totalIncomingRap)} RAP · Out: ${formatCompact(n.totalOutgoingRap)} RAP` }),
+            ];
+
+            if (n.stillHolding.length) {
+              body.push(el('div', {
+                style: 'font-size:0.79rem;color:var(--green);margin-bottom:8px;',
+                text: `Holding: ${n.stillHolding.map(x => `${x.variant !== 'Regular' ? x.variant + ' ' : ''}${x.displayName} (x${x.count})`).join(', ')}`,
+              }));
+            }
+            if (n.status === 'private') {
+              body.push(el('div', { style: 'font-size:0.78rem;color:var(--danger);margin-bottom:8px;', text: 'Profile views are private — trail stops here. Use Roblox UID for support report.' }));
+            }
+            body.push(el('div', { class: 'row', style: 'gap:10px;font-size:0.8rem;' }, links));
+            return el('div', { class: cardClass }, body);
+          });
+
+          sections.push(el('div', { class: 'hop-section' }, [
+            el('h3', { text: hop === 0 ? 'Hop 0 — Victim Account' : `Hop ${hop} — ${list.length} Account(s)` }),
+            el('div', { class: 'node-grid' }, cards),
+          ]));
+        }
+        container.replaceChildren(...sections);
+      }
+
+      function renderLedgerTable(trace) {
+        const container = $('tab-ledger');
+        if (!trace.edges.length) {
+          container.replaceChildren(el('div', { class: 'card', text: 'No transfer events recorded.' }));
+          return;
+        }
+        const sorted = [...trace.edges].sort((a, b) => b.timestamp - a.timestamp);
+        const rows = sorted.map(e => {
+          const itemsSummary = (e.matchedItems || e.items || [])
+            .map(i => `${i.count > 1 ? i.count + 'x ' : ''}${i.variant !== 'Regular' ? i.variant + ' ' : ''}${i.displayName}`)
+            .join(', ') || (e.diamonds ? `${formatCompact(e.diamonds)} Diamonds` : '—');
+          const flagEl = e.suspicious
+            ? el('span', { class: 'pill bad', text: e.suspicionReason || 'Suspicious' })
+            : el('span', { class: 'pill', text: 'Normal' });
+
+          return el('tr', {}, [
+            el('th', { scope: 'row', text: formatTime(e.timestamp) }),
+            el('td', { 'data-label': 'Hop', text: `Hop ${e.hop}` }),
+            el('td', { 'data-label': 'Channel' }, [el('span', { class: 'pill info', text: e.channel })]),
+            el('td', { 'data-label': 'From', text: `${e.fromName} (${e.fromUid})` }),
+            el('td', { 'data-label': 'To' }, [
+              /^\d+$/.test(e.toUid)
+                ? el('a', { href: `https://www.roblox.com/users/${e.toUid}/profile`, target: '_blank', rel: 'noopener', text: `${e.toName} (${e.toUid})` })
+                : document.createTextNode(`${e.toName} (${e.toUid})`),
+            ]),
+            el('td', { 'data-label': 'Items', text: itemsSummary }),
+            el('td', { 'data-label': 'RAP Given', text: formatCompact(e.totalRap) }),
+            el('td', { 'data-label': 'Flag' }, [flagEl]),
+          ]);
+        });
+
+        const wrapper = el('div', { class: 'table-wrapper', tabindex: '0', role: 'region', 'aria-labelledby': 'ledger-caption' }, [
+          el('table', {}, [
+            el('caption', { id: 'ledger-caption', text: `All traced transfers (${sorted.length} events)` }),
+            el('thead', {}, [
+              el('tr', {}, [
+                el('th', { scope: 'col', text: 'Timestamp' }),
+                el('th', { scope: 'col', text: 'Hop' }),
+                el('th', { scope: 'col', text: 'Channel' }),
+                el('th', { scope: 'col', text: 'From' }),
+                el('th', { scope: 'col', text: 'To' }),
+                el('th', { scope: 'col', text: 'Items / Diamonds' }),
+                el('th', { scope: 'col', text: 'RAP Given' }),
+                el('th', { scope: 'col', text: 'Flag' }),
+              ]),
+            ]),
+            el('tbody', {}, rows),
+          ]),
+        ]);
+        container.replaceChildren(wrapper);
+      }
+
+      function buildMarkdownReport(trace) {
+        const lines = [
+          `# PS99 Stolen Pet Trace Report — ${trace.root.displayName}`,
+          `Generated: ${new Date().toISOString()}`,
+          `Total Outgoing RAP: ${formatCompact(trace.stats.totalDrainedRap)} | Accounts Touched: ${trace.stats.nodesVisited} | Private Dead-Ends: ${trace.stats.privateDeadEnds}`,
+          '',
+          '## Suspect & Recipient Accounts',
+        ];
+        for (const n of trace.nodes.filter(x => x.hop > 0)) {
+          lines.push(`- **Hop ${n.hop}:** \`${n.displayName}\` (Roblox UID: \`${n.uid}\`) — Status: ${n.status} — In: ${formatCompact(n.totalIncomingRap)} RAP — ${n.robloxUrl || ''}`);
+          if (n.stillHolding.length) {
+            lines.push(`  - **STILL HOLDING:** ${n.stillHolding.map(x => `${x.variant} ${x.displayName} x${x.count}`).join(', ')}`);
+          }
+        }
+        lines.push('', '## Transfer Evidence');
+        for (const e of trace.edges) {
+          const items = (e.matchedItems || e.items || []).map(i => `${i.count}x ${i.variant} ${i.displayName}`).join(', ');
+          lines.push(`- [Hop ${e.hop} · ${e.channel.toUpperCase()} · ${formatTime(e.timestamp)}] \`${e.fromName}\` (${e.fromUid}) → \`${e.toName}\` (${e.toUid}) | ${items || formatCompact(e.diamonds) + ' Diamonds'} | RAP: ${formatCompact(e.totalRap)}${e.suspicious ? ' ⚠️ ' + e.suspicionReason : ''}`);
+        }
+        return lines.join('\n');
+      }
+
+      // Wire events
+      $('check-backend-btn').addEventListener('click', checkBackend);
+      $('create-invite-btn').addEventListener('click', createInvite);
+      $('poll-now-btn').addEventListener('click', pollInviteStatus);
+      $('trace-oauth-btn').addEventListener('click', () => runTrace({ mode: 'oauth' }));
+      $('trace-public-btn').addEventListener('click', () => runTrace({ mode: 'public' }));
+
+      $('copy-invite-btn').addEventListener('click', async () => {
+        if (!activeInvite?.friendAuthUrl) return;
+        await navigator.clipboard.writeText(activeInvite.friendAuthUrl);
+        showBanner('Copied friend OAuth link to clipboard! Send it to him to link his account.', 'ok');
+      });
+
+      $('clear-invite-btn').addEventListener('click', () => {
+        activeInvite = null;
+        localStorage.removeItem(STORAGE_INVITE);
+        renderInviteBox();
+      });
+
+      $('export-md-btn').addEventListener('click', async () => {
+        if (!lastTrace) return;
+        await navigator.clipboard.writeText(buildMarkdownReport(lastTrace));
+        showBanner('Copied formatted Evidence Report to clipboard!', 'ok');
+      });
+
+      $('export-json-btn').addEventListener('click', () => {
+        if (!lastTrace) return;
+        const blob = new Blob([JSON.stringify(lastTrace, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ps99-trace-${lastTrace.root.uid || 'report'}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => {
+            b.classList.remove('active');
+            b.setAttribute('aria-selected', 'false');
+          });
+          btn.classList.add('active');
+          btn.setAttribute('aria-selected', 'true');
+          const tab = btn.dataset.tab;
+          ['pets', 'accounts', 'ledger'].forEach(t => {
+            $('tab-' + t).classList.toggle('hidden', t !== tab);
+          });
+        });
+      });
+
+      // Hydrate saved state & query params
+      const urlParams = new URLSearchParams(location.search);
+      const savedBackend = urlParams.get('backend') || localStorage.getItem(STORAGE_BACKEND) || '';
+      if (savedBackend) {
+        backendInput.value = savedBackend;
+        checkBackend();
+      }
+      try {
+        const savedInv = JSON.parse(localStorage.getItem(STORAGE_INVITE) || 'null');
+        if (savedInv && savedInv.inviteId) {
+          activeInvite = savedInv;
+          renderInviteBox();
+          pollInviteStatus();
+          startPolling();
+        }
+      } catch {}
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "ps99-oauth-tracer-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "BIG Games PS99 OAuth 2.0 + PKCE backend and multi-hop stolen pet tracer for /enchants",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
