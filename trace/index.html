@@ -446,7 +446,7 @@
           <div class="row">
             <button id="copy-invite-btn" type="button" class="shrink">Copy Friend Link</button>
             <button id="poll-now-btn" type="button" class="secondary shrink">Refresh Status</button>
-            <button id="trace-oauth-btn" type="button" class="shrink hidden">Trace Linked Account</button>
+            <button id="trace-oauth-btn" type="button" class="shrink hidden">Pull Live Inv &amp; Diff</button>
             <button id="clear-invite-btn" type="button" class="danger shrink">Clear</button>
           </div>
           <div id="invite-summary" style="font-size:0.78rem;color:var(--muted);margin-top:8px;"></div>
@@ -508,6 +508,7 @@
           <p id="results-subtitle" class="subtitle"></p>
         </div>
         <div class="row shrink">
+          <button id="refresh-live-btn" type="button" class="shrink">↻ Refresh Live Snapshot</button>
           <button id="export-md-btn" type="button" class="secondary shrink">Copy Evidence Report</button>
           <button id="export-json-btn" type="button" class="secondary shrink">Download JSON</button>
         </div>
@@ -516,14 +517,18 @@
       <div id="kpi-grid" class="kpi-grid"></div>
 
       <div class="tabs" role="tablist" aria-label="Trace Views">
-        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="pets">Pet Trails</button>
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="diff">Recovery Diff</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="inventory">Current Inventory</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="inout">Full In &amp; Out</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="pets">Pet Trails</button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="accounts">Accounts by Hop</button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="ledger">All Transfers (Ledger)</button>
       </div>
 
-      <div id="tab-pets"></div>
+      <div id="tab-diff"></div>
+      <div id="tab-inventory" class="hidden"></div>
+      <div id="tab-inout" class="hidden"></div>
+      <div id="tab-pets" class="hidden"></div>
       <div id="tab-accounts" class="hidden"></div>
-      <div id="tab-ledger" class="hidden"></div>
     </section>
 
     <details class="api-note">
@@ -751,7 +756,10 @@
         };
       }
 
-      async function runTrace({ mode, slugOverride }) {
+      let lastTraceMode = { mode: 'oauth' };
+
+      async function runTrace({ mode, slugOverride, refresh = false }) {
+        lastTraceMode = { mode, slugOverride };
         const opts = getTraceOptions();
         const base = getBackendBase();
 
@@ -760,7 +768,9 @@
             showBanner('Wait for your friend to click the OAuth link and approve first.', 'error');
             return;
           }
-          showBanner('Running multi-hop trace from your friend’s OAuth-linked account across trades, booth, mail & counterparties…');
+          showBanner(refresh
+            ? 'Pulling LIVE fresh inventory, trades, booth & mail from BIG Games + computing recovery diff…'
+            : 'Running multi-hop trace & recovery diff from your friend’s linked account…');
           try {
             const resp = await fetch(`${activeInvite.backendBase || base}/api/trace`, {
               method: 'POST',
@@ -771,6 +781,7 @@
               body: JSON.stringify({
                 inviteId: activeInvite.inviteId,
                 victimName: activeInvite.label,
+                refresh,
                 ...opts,
               }),
             });
@@ -778,7 +789,7 @@
             if (!resp.ok || data.status !== 'ok') throw new Error(data.error || `HTTP ${resp.status}`);
             lastTrace = data.trace;
             renderTrace(lastTrace);
-            showBanner(`Trace complete: ${lastTrace.stats.nodesVisited} accounts scanned across ${lastTrace.stats.maxHopReached} hop(s).`, 'ok');
+            showBanner(`Live snapshot loaded: ${lastTrace.inventorySummary?.gargantuans ?? 0} Gargantuans · ${lastTrace.inventorySummary?.titanics ?? 0} Titanics in inv · ${lastTrace.allTransfers?.length ?? 0} total in/out transfers.`, 'ok');
           } catch (err) {
             showBanner(`Trace failed: ${err.message}`, 'error');
           }
@@ -995,23 +1006,26 @@
 
       function renderTrace(trace) {
         resultsSection.classList.remove('hidden');
-        $('results-title').textContent = `Trace: ${trace.root.displayName}`;
-        $('results-subtitle').textContent = `Source: ${trace.root.source} · Snapshot: ${new Date(trace.root.fetchedAt).toLocaleString()}`;
+        $('results-title').textContent = `Account: ${trace.root.displayName}`;
+        $('results-subtitle').textContent = `Source: ${trace.root.source} · Live Snapshot: ${new Date(trace.root.fetchedAt).toLocaleString()}`;
 
-        // KPIs
+        const invS = trace.inventorySummary || {};
+        const diffS = trace.recoveryDiff?.summary || {};
         const kpiGrid = $('kpi-grid');
         kpiGrid.replaceChildren(
-          kpiCard('Outgoing RAP', formatCompact(trace.stats.totalDrainedRap), 'var(--danger)'),
-          kpiCard('Accounts Touched', trace.stats.nodesVisited, 'var(--accent)'),
-          kpiCard('Public Profiles Traced', trace.stats.publicNodes, 'var(--green)'),
-          kpiCard('Private Dead-Ends', trace.stats.privateDeadEnds, 'var(--amber)'),
-          kpiCard('Pets Still Held', trace.stats.stillHeldCount, 'var(--purple)'),
-          kpiCard('Transfer Hops Found', trace.stats.totalEdges, 'var(--text)')
+          kpiCard('Current Inv RAP', formatCompact(invS.totalRap || 0), 'var(--accent)'),
+          kpiCard('Gargs / Titanics Now', `${invS.gargantuans || 0} / ${invS.titanics || 0}`, 'var(--purple)'),
+          kpiCard('Drained (Latest Cluster)', formatCompact(diffS.totalStolenRap || trace.stats.totalDrainedRap), 'var(--danger)'),
+          kpiCard('Recovered / In Inv', `${diffS.recoveredCount || 0} (${formatCompact(diffS.recoveredRap || 0)})`, 'var(--green)'),
+          kpiCard('Still Missing', `${diffS.stillMissingCount || 0} (${formatCompact(diffS.stillMissingRap || 0)})`, 'var(--amber)'),
+          kpiCard('Post-Drain Incoming', `${diffS.postDrainIncomingCount || 0} (${formatCompact(diffS.postDrainIncomingRap || 0)})`, 'var(--text)')
         );
 
+        renderRecoveryDiff(trace);
+        renderInventory(trace);
+        renderFullInOut(trace);
         renderPetTrails(trace);
         renderAccountsByHop(trace);
-        renderLedgerTable(trace);
       }
 
       function kpiCard(label, val, color) {
@@ -1019,6 +1033,295 @@
           el('div', { class: 'k-label', text: label }),
           el('div', { class: 'k-val', style: `color:${color}`, text: val }),
         ]);
+      }
+
+      function fmtItemList(list) {
+        if (!list || !list.length) return '—';
+        const counts = new Map();
+        for (const i of list) {
+          const label = `${i.variant && i.variant !== 'Regular' ? i.variant + ' ' : ''}${i.displayName || i.id}`;
+          counts.set(label, (counts.get(label) || 0) + (i.count || 1));
+        }
+        return Array.from(counts.entries())
+          .map(([lbl, c]) => (c > 1 ? `${formatCompact(c)}x ${lbl}` : lbl))
+          .join(', ');
+      }
+
+      function renderRecoveryDiff(trace) {
+        const container = $('tab-diff');
+        const diff = trace.recoveryDiff;
+        if (!diff || (!diff.items?.length && !diff.postDrainIncoming?.length)) {
+          container.replaceChildren(el('div', { class: 'card', text: 'No suspicious drain cluster detected yet (or public trace without backend). Check Current Inventory or Full In & Out tabs.' }));
+          return;
+        }
+
+        const blocks = [];
+
+        // 1. Post-Drain Incoming Transfers (WHO sent stuff back!)
+        const postIn = diff.postDrainIncoming || [];
+        const postCardChildren = [
+          el('h3', { style: 'margin:0 0 8px;font-size:1rem;color:var(--green);', text: `Incoming Transfers After Latest Drain (${postIn.length} event${postIn.length === 1 ? '' : 's'})` }),
+        ];
+        if (!postIn.length) {
+          postCardChildren.push(el('p', { class: 'desc', style: 'margin:0;', text: `No incoming trades, mail, or booth purchases recorded after ${formatTime(diff.latestDrainTs)}.` }));
+        } else {
+          const rows = postIn.map(t => el('tr', {}, [
+            el('th', { scope: 'row', text: formatTime(t.timestamp) }),
+            el('td', { 'data-label': 'Channel' }, [el('span', { class: 'pill ok', text: t.channel })]),
+            el('td', { 'data-label': 'From' }, [
+              /^\d+$/.test(t.otherUid)
+                ? el('a', { href: `https://www.roblox.com/users/${t.otherUid}/profile`, target: '_blank', rel: 'noopener', text: `${t.otherName} (${t.otherUid})` })
+                : document.createTextNode(`${t.otherName} (${t.otherUid})`),
+            ]),
+            el('td', { 'data-label': 'Received', text: fmtItemList(t.received) }),
+            el('td', { 'data-label': 'Gave', text: fmtItemList(t.given) }),
+            el('td', { 'data-label': 'RAP Received', style: 'color:var(--green);font-weight:600;', text: '+' + formatCompact(t.receivedRap) }),
+          ]));
+          postCardChildren.push(
+            el('div', { class: 'table-wrapper', tabindex: '0', role: 'region', 'aria-label': 'Post-drain incoming transfers' }, [
+              el('table', {}, [
+                el('thead', {}, [el('tr', {}, [
+                  el('th', { scope: 'col', text: 'Timestamp' }),
+                  el('th', { scope: 'col', text: 'Channel' }),
+                  el('th', { scope: 'col', text: 'From' }),
+                  el('th', { scope: 'col', text: 'Received' }),
+                  el('th', { scope: 'col', text: 'Gave' }),
+                  el('th', { scope: 'col', text: 'RAP In' }),
+                ])]),
+                el('tbody', {}, rows),
+              ]),
+            ])
+          );
+        }
+        blocks.push(el('div', { class: 'card', style: 'margin-bottom:14px;' }, postCardChildren));
+
+        // 2. Stolen vs Current Inventory Diff Table
+        const diffRows = (diff.items || []).map(it => {
+          const pillCls = it.status === 'recovered' ? 'ok' : it.status === 'partial' ? 'warn' : 'bad';
+          const pillTxt = it.status === 'recovered' ? 'BACK IN INV' : it.status === 'partial' ? 'PARTIAL' : 'STILL MISSING';
+          return el('tr', {}, [
+            el('th', { scope: 'row', text: it.displayName }),
+            el('td', { 'data-label': 'Variant' }, [el('span', { class: 'pill info', text: it.variant })]),
+            el('td', { 'data-label': 'Stolen', text: String(it.stolenCount) }),
+            el('td', { 'data-label': 'In Inv Now', style: it.inInventoryNow > 0 ? 'color:var(--green);font-weight:700;' : 'color:var(--muted);', text: String(it.inInventoryNow) }),
+            el('td', { 'data-label': 'Received Back', text: String(it.receivedAfterDrain) }),
+            el('td', { 'data-label': 'Missing', style: it.missingCount > 0 ? 'color:var(--danger);font-weight:700;' : 'color:var(--green);', text: String(it.missingCount) }),
+            el('td', { 'data-label': 'Unit RAP', text: formatCompact(it.rap) }),
+            el('td', { 'data-label': 'Status' }, [el('span', { class: `pill ${pillCls}`, text: pillTxt })]),
+            el('td', { 'data-label': 'Returned By', text: it.returnedBy?.length ? it.returnedBy.join(', ') : '—' }),
+          ]);
+        });
+
+        blocks.push(
+          el('div', { class: 'table-wrapper', tabindex: '0', role: 'region', 'aria-labelledby': 'diff-caption' }, [
+            el('table', {}, [
+              el('caption', { id: 'diff-caption', text: `Stolen vs. Current Inventory Diff (Drain at ${formatTime(diff.latestDrainTs)} · ${diff.drainTradeCount} trade(s))` }),
+              el('thead', {}, [el('tr', {}, [
+                el('th', { scope: 'col', text: 'Pet / Item' }),
+                el('th', { scope: 'col', text: 'Variant' }),
+                el('th', { scope: 'col', text: 'Stolen' }),
+                el('th', { scope: 'col', text: 'In Inv Now' }),
+                el('th', { scope: 'col', text: 'Recvd After' }),
+                el('th', { scope: 'col', text: 'Missing' }),
+                el('th', { scope: 'col', text: 'Unit RAP' }),
+                el('th', { scope: 'col', text: 'Status' }),
+                el('th', { scope: 'col', text: 'Returned By' }),
+              ])]),
+              el('tbody', {}, diffRows),
+            ]),
+          ])
+        );
+
+        container.replaceChildren(...blocks);
+      }
+
+      let invFilter = 'high';
+      let invSearch = '';
+
+      function renderInventory(trace) {
+        const container = $('tab-inventory');
+        const allItems = trace.rootInventory || [];
+        if (!allItems.length) {
+          container.replaceChildren(el('div', { class: 'card', text: 'No inventory items returned (make sure inventory scope/view is enabled and backend is updated).' }));
+          return;
+        }
+
+        const s = trace.inventorySummary || {};
+        const draw = () => {
+          const q = invSearch.trim().toLowerCase();
+          const filtered = allItems.filter(it => {
+            if (invFilter === 'high' && !/^(gargantuan|titanic)\b/i.test(it.id) && !/^(gargantuan|titanic)\b/i.test(it.displayName)) return false;
+            if (invFilter === 'huge' && !/^huge\b/i.test(it.id) && !/^huge\b/i.test(it.displayName)) return false;
+            if (q && !(it.displayName.toLowerCase().includes(q) || it.variant.toLowerCase().includes(q) || (it.collection || '').toLowerCase().includes(q))) return false;
+            return true;
+          }).slice(0, 400);
+
+          const filterBtn = (key, label) => el('button', {
+            type: 'button',
+            class: invFilter === key ? 'shrink' : 'secondary shrink',
+            style: 'padding:6px 11px;font-size:0.8rem;',
+            text: label,
+            onclick: () => { invFilter = key; draw(); },
+          });
+
+          const searchInput = el('input', {
+            type: 'text',
+            placeholder: 'Search inventory (e.g. M-2, Arcane, Rainbow)…',
+            value: invSearch,
+            style: 'max-width:300px;',
+          });
+          searchInput.addEventListener('input', e => { invSearch = e.target.value; draw(); });
+
+          const toolbar = el('div', { class: 'row', style: 'margin-bottom:12px;justify-content:space-between;' }, [
+            el('div', { class: 'row shrink' }, [
+              filterBtn('high', `Gargantuans & Titanics (${(s.gargantuans || 0) + (s.titanics || 0)})`),
+              filterBtn('huge', `Huges (${s.huges || 0})`),
+              filterBtn('all', `All Stacks (${allItems.length})`),
+            ]),
+            searchInput,
+          ]);
+
+          const rows = filtered.map(it => el('tr', {}, [
+            el('th', { scope: 'row', text: it.displayName }),
+            el('td', { 'data-label': 'Variant' }, [el('span', { class: 'pill info', text: it.variant })]),
+            el('td', { 'data-label': 'Qty', text: formatCompact(it.count) }),
+            el('td', { 'data-label': 'Unit RAP', text: formatCompact(it.rap) }),
+            el('td', { 'data-label': 'Total RAP', style: 'font-weight:600;', text: formatCompact(it.totalRap) }),
+            el('td', { 'data-label': 'Exists', text: it.exists ? it.exists.toLocaleString() : '—' }),
+            el('td', { 'data-label': 'Collection', text: it.collection || '—' }),
+            el('td', { 'data-label': 'Hatched / Created', text: it.createdAt ? formatTime(it.createdAt) : '—' }),
+          ]));
+
+          const summaryBar = el('div', { class: 'card', style: 'margin-bottom:12px;padding:12px 16px;font-size:0.86rem;' }, [
+            el('strong', { text: `Live Inventory Summary: ` }),
+            document.createTextNode(`${s.gargantuans || 0} Gargantuans · ${s.titanics || 0} Titanics · ${s.huges || 0} Huges · ${formatCompact(s.diamonds || 0)} Diamonds · Total Pet/Item RAP: ${formatCompact(s.totalRap || 0)}`),
+          ]);
+
+          const tableWrap = el('div', { class: 'table-wrapper', tabindex: '0', role: 'region', 'aria-labelledby': 'inv-caption' }, [
+            el('table', {}, [
+              el('caption', { id: 'inv-caption', text: `Showing ${filtered.length} stacks (sorted by Total RAP)` }),
+              el('thead', {}, [el('tr', {}, [
+                el('th', { scope: 'col', text: 'Item' }),
+                el('th', { scope: 'col', text: 'Variant' }),
+                el('th', { scope: 'col', text: 'Qty' }),
+                el('th', { scope: 'col', text: 'Unit RAP' }),
+                el('th', { scope: 'col', text: 'Total RAP' }),
+                el('th', { scope: 'col', text: 'Exists' }),
+                el('th', { scope: 'col', text: 'Type' }),
+                el('th', { scope: 'col', text: 'Created At' }),
+              ])]),
+              el('tbody', {}, rows),
+            ]),
+          ]);
+
+          container.replaceChildren(summaryBar, toolbar, tableWrap);
+        };
+        draw();
+      }
+
+      let ioFilter = 'all';
+      let ioChannel = 'all';
+      let ioSearch = '';
+
+      function renderFullInOut(trace) {
+        const container = $('tab-inout');
+        const allTx = trace.allTransfers || [];
+        if (!allTx.length) {
+          container.replaceChildren(el('div', { class: 'card', text: 'No in/out transfers returned.' }));
+          return;
+        }
+
+        const draw = () => {
+          const q = ioSearch.trim().toLowerCase();
+          const filtered = allTx.filter(t => {
+            if (ioFilter === 'in' && t.direction !== 'in' && t.receivedRap <= 0) return false;
+            if (ioFilter === 'out' && t.direction !== 'out' && t.givenRap <= 0) return false;
+            if (ioFilter === 'susp' && !t.suspicious) return false;
+            if (ioChannel !== 'all' && t.channel !== ioChannel) return false;
+            if (q) {
+              const hay = `${t.otherName} ${t.otherUid} ${fmtItemList(t.given)} ${fmtItemList(t.received)}`.toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          });
+
+          const fBtn = (val, cur, setFn, label) => el('button', {
+            type: 'button',
+            class: cur === val ? 'shrink' : 'secondary shrink',
+            style: 'padding:5px 10px;font-size:0.78rem;',
+            text: label,
+            onclick: () => { setFn(val); draw(); },
+          });
+
+          const searchEl = el('input', {
+            type: 'text',
+            placeholder: 'Filter by player, UID, or pet…',
+            value: ioSearch,
+            style: 'max-width:260px;',
+          });
+          searchEl.addEventListener('input', e => { ioSearch = e.target.value; draw(); });
+
+          const toolbar = el('div', { class: 'row', style: 'margin-bottom:12px;justify-content:space-between;' }, [
+            el('div', { class: 'row shrink' }, [
+              fBtn('all', ioFilter, v => ioFilter = v, `All (${allTx.length})`),
+              fBtn('in', ioFilter, v => ioFilter = v, 'Incoming (IN)'),
+              fBtn('out', ioFilter, v => ioFilter = v, 'Outgoing (OUT)'),
+              fBtn('susp', ioFilter, v => ioFilter = v, 'Suspicious / Drains'),
+              fBtn('all', ioChannel, v => ioChannel = v, 'Any Channel'),
+              fBtn('trade', ioChannel, v => ioChannel = v, 'Trades'),
+              fBtn('booth', ioChannel, v => ioChannel = v, 'Booth'),
+              fBtn('mail', ioChannel, v => ioChannel = v, 'Mail'),
+            ]),
+            searchEl,
+          ]);
+
+          const rows = filtered.map(t => {
+            const dirCls = t.direction === 'in' ? 'ok' : t.direction === 'out' ? 'bad' : 'info';
+            const dirTxt = t.direction === 'in' ? 'IN' : t.direction === 'out' ? 'OUT' : 'SWAP';
+            const netStr = (t.netRap >= 0 ? '+' : '-') + formatCompact(Math.abs(t.netRap));
+            const netColor = t.netRap > 0 ? 'var(--green)' : t.netRap < 0 ? 'var(--danger)' : 'var(--muted)';
+            const flagEl = t.suspicious
+              ? el('span', { class: 'pill bad', text: t.suspicionReason || 'Suspicious' })
+              : t.suspicionReason
+                ? el('span', { class: 'pill ok', text: t.suspicionReason })
+                : el('span', { class: 'pill', text: 'Normal' });
+
+            return el('tr', {}, [
+              el('th', { scope: 'row', text: formatTime(t.timestamp) }),
+              el('td', { 'data-label': 'Dir' }, [el('span', { class: `pill ${dirCls}`, text: dirTxt })]),
+              el('td', { 'data-label': 'Channel' }, [el('span', { class: 'pill info', text: t.channel })]),
+              el('td', { 'data-label': 'Other Player' }, [
+                /^\d+$/.test(t.otherUid)
+                  ? el('a', { href: `https://www.roblox.com/users/${t.otherUid}/profile`, target: '_blank', rel: 'noopener', text: `${t.otherName} (${t.otherUid})` })
+                  : document.createTextNode(`${t.otherName} (${t.otherUid})`),
+              ]),
+              el('td', { 'data-label': 'Gave (OUT)', text: fmtItemList(t.given) }),
+              el('td', { 'data-label': 'Received (IN)', text: fmtItemList(t.received) }),
+              el('td', { 'data-label': 'Net RAP', style: `color:${netColor};font-weight:700;white-space:nowrap;`, text: netStr }),
+              el('td', { 'data-label': 'Flag' }, [flagEl]),
+            ]);
+          });
+
+          const tableWrap = el('div', { class: 'table-wrapper', tabindex: '0', role: 'region', 'aria-labelledby': 'inout-caption' }, [
+            el('table', {}, [
+              el('caption', { id: 'inout-caption', text: `Full In & Out Transfer History (${filtered.length} shown of ${allTx.length})` }),
+              el('thead', {}, [el('tr', {}, [
+                el('th', { scope: 'col', text: 'Timestamp' }),
+                el('th', { scope: 'col', text: 'Dir' }),
+                el('th', { scope: 'col', text: 'Channel' }),
+                el('th', { scope: 'col', text: 'Counterparty' }),
+                el('th', { scope: 'col', text: 'Gave (OUT)' }),
+                el('th', { scope: 'col', text: 'Received (IN)' }),
+                el('th', { scope: 'col', text: 'Net RAP' }),
+                el('th', { scope: 'col', text: 'Note' }),
+              ])]),
+              el('tbody', {}, rows),
+            ]),
+          ]);
+
+          container.replaceChildren(toolbar, tableWrap);
+        };
+        draw();
       }
 
       function renderPetTrails(trace) {
@@ -1129,63 +1432,12 @@
         container.replaceChildren(...sections);
       }
 
-      function renderLedgerTable(trace) {
-        const container = $('tab-ledger');
-        if (!trace.edges.length) {
-          container.replaceChildren(el('div', { class: 'card', text: 'No transfer events recorded.' }));
-          return;
-        }
-        const sorted = [...trace.edges].sort((a, b) => b.timestamp - a.timestamp);
-        const rows = sorted.map(e => {
-          const itemsSummary = (e.matchedItems || e.items || [])
-            .map(i => `${i.count > 1 ? i.count + 'x ' : ''}${i.variant !== 'Regular' ? i.variant + ' ' : ''}${i.displayName}`)
-            .join(', ') || (e.diamonds ? `${formatCompact(e.diamonds)} Diamonds` : '—');
-          const flagEl = e.suspicious
-            ? el('span', { class: 'pill bad', text: e.suspicionReason || 'Suspicious' })
-            : el('span', { class: 'pill', text: 'Normal' });
-
-          return el('tr', {}, [
-            el('th', { scope: 'row', text: formatTime(e.timestamp) }),
-            el('td', { 'data-label': 'Hop', text: `Hop ${e.hop}` }),
-            el('td', { 'data-label': 'Channel' }, [el('span', { class: 'pill info', text: e.channel })]),
-            el('td', { 'data-label': 'From', text: `${e.fromName} (${e.fromUid})` }),
-            el('td', { 'data-label': 'To' }, [
-              /^\d+$/.test(e.toUid)
-                ? el('a', { href: `https://www.roblox.com/users/${e.toUid}/profile`, target: '_blank', rel: 'noopener', text: `${e.toName} (${e.toUid})` })
-                : document.createTextNode(`${e.toName} (${e.toUid})`),
-            ]),
-            el('td', { 'data-label': 'Items', text: itemsSummary }),
-            el('td', { 'data-label': 'RAP Given', text: formatCompact(e.totalRap) }),
-            el('td', { 'data-label': 'Flag' }, [flagEl]),
-          ]);
-        });
-
-        const wrapper = el('div', { class: 'table-wrapper', tabindex: '0', role: 'region', 'aria-labelledby': 'ledger-caption' }, [
-          el('table', {}, [
-            el('caption', { id: 'ledger-caption', text: `All traced transfers (${sorted.length} events)` }),
-            el('thead', {}, [
-              el('tr', {}, [
-                el('th', { scope: 'col', text: 'Timestamp' }),
-                el('th', { scope: 'col', text: 'Hop' }),
-                el('th', { scope: 'col', text: 'Channel' }),
-                el('th', { scope: 'col', text: 'From' }),
-                el('th', { scope: 'col', text: 'To' }),
-                el('th', { scope: 'col', text: 'Items / Diamonds' }),
-                el('th', { scope: 'col', text: 'RAP Given' }),
-                el('th', { scope: 'col', text: 'Flag' }),
-              ]),
-            ]),
-            el('tbody', {}, rows),
-          ]),
-        ]);
-        container.replaceChildren(wrapper);
-      }
-
       function buildMarkdownReport(trace) {
+        const diffS = trace.recoveryDiff?.summary || {};
         const lines = [
-          `# PS99 Stolen Pet Trace Report — ${trace.root.displayName}`,
+          `# PS99 Stolen Pet Trace & Recovery Report — ${trace.root.displayName}`,
           `Generated: ${new Date().toISOString()}`,
-          `Total Outgoing RAP: ${formatCompact(trace.stats.totalDrainedRap)} | Accounts Touched: ${trace.stats.nodesVisited} | Private Dead-Ends: ${trace.stats.privateDeadEnds}`,
+          `Drained: ${formatCompact(diffS.totalStolenRap || trace.stats.totalDrainedRap)} | Recovered: ${diffS.recoveredCount || 0} (${formatCompact(diffS.recoveredRap || 0)}) | Still Missing: ${diffS.stillMissingCount || 0} (${formatCompact(diffS.stillMissingRap || 0)})`,
           '',
           '## Suspect & Recipient Accounts',
         ];
@@ -1203,11 +1455,39 @@
         return lines.join('\n');
       }
 
+      async function tryLoadLocalInvite() {
+        const base = getBackendBase();
+        if (!base || activeInvite?.linked) return;
+        try {
+          const resp = await fetch(`${base}/api/local/invites`);
+          if (!resp.ok) return;
+          const data = await resp.json();
+          if (data.status === 'ok' && Array.isArray(data.invites) && data.invites.length) {
+            const latest = data.invites[data.invites.length - 1];
+            activeInvite = {
+              backendBase: base,
+              inviteId: latest.inviteId,
+              ownerSecret: latest.ownerSecret,
+              label: latest.label,
+              friendAuthUrl: '(Already linked — 30-day token active)',
+              linked: true,
+              summary: latest.summary,
+            };
+            localStorage.setItem(STORAGE_INVITE, JSON.stringify(activeInvite));
+            renderInviteBox();
+            showBanner(`Reconnected to saved 30-day linked account "${latest.label}". Click "Pull Live Inv & Diff" to fetch fresh data!`, 'ok');
+          }
+        } catch {}
+      }
+
       // Wire events
-      $('check-backend-btn').addEventListener('click', checkBackend);
+      $('check-backend-btn').addEventListener('click', async () => {
+        if (await checkBackend()) await tryLoadLocalInvite();
+      });
       $('create-invite-btn').addEventListener('click', createInvite);
       $('poll-now-btn').addEventListener('click', pollInviteStatus);
-      $('trace-oauth-btn').addEventListener('click', () => runTrace({ mode: 'oauth' }));
+      $('trace-oauth-btn').addEventListener('click', () => runTrace({ mode: 'oauth', refresh: true }));
+      $('refresh-live-btn').addEventListener('click', () => runTrace({ ...lastTraceMode, refresh: true }));
       $('trace-public-btn').addEventListener('click', () => runTrace({ mode: 'public' }));
 
       $('copy-invite-btn').addEventListener('click', async () => {
@@ -1248,7 +1528,7 @@
           btn.classList.add('active');
           btn.setAttribute('aria-selected', 'true');
           const tab = btn.dataset.tab;
-          ['pets', 'accounts', 'ledger'].forEach(t => {
+          ['diff', 'inventory', 'inout', 'pets', 'accounts'].forEach(t => {
             $('tab-' + t).classList.toggle('hidden', t !== tab);
           });
         });
@@ -1375,7 +1655,6 @@
       const rawSaved = urlParams.get('backend') || localStorage.getItem(STORAGE_BACKEND) || 'http://localhost:8080';
       const savedBackend = /trycloudflare\.com|lhr\.life/.test(rawSaved) ? 'http://localhost:8080' : rawSaved;
       backendInput.value = savedBackend;
-      checkBackend();
 
       try {
         const savedInv = JSON.parse(localStorage.getItem(STORAGE_INVITE) || 'null');
@@ -1386,6 +1665,8 @@
           startPolling();
         }
       } catch {}
+
+      checkBackend().then(ok => { if (ok) tryLoadLocalInvite(); });
     })();
   </script>
 </body>

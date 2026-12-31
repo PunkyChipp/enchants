@@ -698,6 +698,23 @@ async function runMultiHopTrace({
   const nodeList = Array.from(nodes.values()).sort((a, b) => a.hop - b.hop || b.totalIncomingRap - a.totalIncomingRap);
   const trackedItems = Array.from(trackedSigInfo.values()).sort((a, b) => b.rap - a.rap);
 
+  // Full root inventory + Full In/Out transfers + Stolen vs Current Recovery Diff
+  const rootInventory = (rootData?.inventory?.items || [])
+    .map(normalizeItem)
+    .sort((a, b) => b.totalRap - a.totalRap || b.rap - a.rap);
+
+  const inventorySummary = {
+    totalStacks: rootInventory.length,
+    totalRap: rootInventory.reduce((s, i) => s + (isDiamondsItem(i) ? 0 : i.totalRap), 0),
+    diamonds: rootInventory.filter(isDiamondsItem).reduce((s, i) => s + i.count, 0),
+    gargantuans: rootInventory.filter(i => /^gargantuan\b/i.test(i.id) || /^gargantuan\b/i.test(i.displayName)).reduce((s, i) => s + i.count, 0),
+    titanics: rootInventory.filter(i => /^titanic\b/i.test(i.id) || /^titanic\b/i.test(i.displayName)).reduce((s, i) => s + i.count, 0),
+    huges: rootInventory.filter(i => /^huge\b/i.test(i.id) || /^huge\b/i.test(i.displayName)).reduce((s, i) => s + i.count, 0),
+  };
+
+  const allTransfers = extractAllRootTransfers(rootUid, rootName, rootData);
+  const recoveryDiff = buildRecoveryDiff(allTransfers, rootInventory, sinceTimestamp);
+
   return {
     root: {
       uid: rootKey,
@@ -717,6 +734,256 @@ async function runMultiHopTrace({
     nodes: nodeList,
     edges: allEdges,
     trackedItems,
+    rootInventory,
+    inventorySummary,
+    allTransfers,
+    recoveryDiff,
+  };
+}
+
+function inferOwnerUidFromMail(mailEntries, fallbackUid) {
+  if (/^\d+$/.test(String(fallbackUid || ''))) return String(fallbackUid);
+  const counts = new Map();
+  for (const m of mailEntries || []) {
+    const s = m.sender?.uid != null ? String(m.sender.uid) : '';
+    const r = m.receiver?.uid != null ? String(m.receiver.uid) : '';
+    if (s) counts.set(s, (counts.get(s) || 0) + 1);
+    if (r && r !== s) counts.set(r, (counts.get(r) || 0) + 1);
+  }
+  let best = '';
+  let bestCount = 0;
+  for (const [uid, c] of counts.entries()) {
+    if (c > bestCount) { best = uid; bestCount = c; }
+  }
+  return best || String(fallbackUid || '');
+}
+
+function extractAllRootTransfers(ownerUid, ownerName, data) {
+  const rows = [];
+  const mailEntries = data?.mail?.entries || [];
+  const resolvedOwnerUid = inferOwnerUidFromMail(mailEntries, ownerUid);
+
+  // 1. Trades (both in & out)
+  for (let i = 0; i < (data?.trades?.entries || []).length; i++) {
+    const t = data.trades.entries[i];
+    const given = (t.given || []).map(normalizeItem);
+    const received = (t.received || []).map(normalizeItem);
+    const givenRap = given.reduce((s, x) => s + (isDiamondsItem(x) ? x.count : x.totalRap), 0);
+    const receivedRap = received.reduce((s, x) => s + (isDiamondsItem(x) ? x.count : x.totalRap), 0);
+    const hasHighOut = given.some(x => x.isHighTierPet);
+    const hasHighIn = received.some(x => x.isHighTierPet);
+    const suspicious =
+      (givenRap >= 5_000_000 && receivedRap <= givenRap * 0.2) ||
+      (hasHighOut && received.length === 0) ||
+      (hasHighOut && givenRap > 0 && receivedRap <= givenRap * 0.25);
+    const direction = given.length && received.length ? 'both' : given.length ? 'out' : 'in';
+
+    rows.push({
+      id: `tr-${t.timestamp || 0}-${i}`,
+      channel: 'trade',
+      direction,
+      timestamp: Number(t.timestamp || 0),
+      otherUid: String(t.otherParty?.uid ?? ''),
+      otherName: String(t.otherParty?.displayName || t.otherParty?.uid || 'Unknown'),
+      given,
+      received,
+      givenRap,
+      receivedRap,
+      netRap: receivedRap - givenRap,
+      hasHighTier: hasHighOut || hasHighIn,
+      suspicious,
+      suspicionReason: suspicious
+        ? received.length === 0
+          ? 'One-sided outgoing trade (gave for nothing)'
+          : `Value mismatch (gave ${formatCompact(givenRap)}, got ${formatCompact(receivedRap)})`
+        : direction === 'in' && hasHighIn
+          ? 'Incoming gift/return (received for nothing)'
+          : '',
+    });
+  }
+
+  // 2. Booth (sales & purchases)
+  for (let i = 0; i < (data?.booth?.entries || []).length; i++) {
+    const b = data.booth.entries[i];
+    const given = (b.given || []).map(normalizeItem);
+    const received = (b.received || []).map(normalizeItem);
+    const givenRap = given.reduce((s, x) => s + (isDiamondsItem(x) ? x.count : x.totalRap), 0);
+    const receivedRap = received.reduce((s, x) => s + (isDiamondsItem(x) ? x.count : x.totalRap), 0);
+    const isSale = b.kind === 'sale' || (given.length > 0 && !given.every(isDiamondsItem));
+    const direction = isSale ? 'out' : 'in';
+    const suspicious = isSale && given.some(x => x.isHighTierPet) && receivedRap < givenRap * 0.25;
+
+    rows.push({
+      id: `bo-${b.timestamp || 0}-${i}`,
+      channel: 'booth',
+      direction,
+      timestamp: Number(b.timestamp || 0),
+      otherUid: String(b.otherParty?.uid ?? ''),
+      otherName: String(b.otherParty?.displayName || b.otherParty?.uid || 'Unknown'),
+      given,
+      received,
+      givenRap,
+      receivedRap,
+      netRap: receivedRap - givenRap,
+      hasHighTier: given.some(x => x.isHighTierPet) || received.some(x => x.isHighTierPet),
+      suspicious,
+      suspicionReason: suspicious ? 'Underpriced booth sale (<25% RAP)' : '',
+    });
+  }
+
+  // 3. Mail (sent & received)
+  for (let i = 0; i < mailEntries.length; i++) {
+    const m = mailEntries[i];
+    const senderUid = m.sender?.uid != null ? String(m.sender.uid) : '';
+    const receiverUid = m.receiver?.uid != null ? String(m.receiver.uid) : '';
+    const isOut = resolvedOwnerUid ? senderUid === resolvedOwnerUid && receiverUid !== resolvedOwnerUid : Boolean(receiverUid);
+    const itemList = m.item ? [normalizeItem(m.item)] : [];
+    const diamonds = Number(m.diamonds || 0) || 0;
+    if (diamonds > 0) {
+      itemList.push({
+        id: 'Diamonds', displayName: 'Diamonds', variant: 'Regular', tier: null,
+        count: diamonds, rap: 1, totalRap: diamonds, exists: 0, rarity: 'Currency',
+        category: 'Currency', collection: 'Currency', isHighTierPet: false,
+        createdAt: null, sig: 'diamonds::regular::',
+      });
+    }
+    if (!itemList.length) continue;
+    const totalVal = itemList.reduce((s, x) => s + (isDiamondsItem(x) ? x.count : x.totalRap), 0);
+    const hasHigh = itemList.some(x => x.isHighTierPet);
+
+    rows.push({
+      id: `ml-${m.uuid || `${m.timestamp || 0}-${i}`}`,
+      channel: 'mail',
+      direction: isOut ? 'out' : 'in',
+      timestamp: Number(m.timestamp || 0),
+      otherUid: isOut ? receiverUid : senderUid,
+      otherName: isOut
+        ? String(m.receiver?.displayName || receiverUid || 'Unknown')
+        : String(m.sender?.displayName || senderUid || 'Unknown'),
+      given: isOut ? itemList : [],
+      received: isOut ? [] : itemList,
+      givenRap: isOut ? totalVal : 0,
+      receivedRap: isOut ? 0 : totalVal,
+      netRap: isOut ? -totalVal : totalVal,
+      hasHighTier: hasHigh,
+      suspicious: isOut && (hasHigh || diamonds >= 10_000_000),
+      suspicionReason: isOut && hasHigh ? 'Outgoing mail of high-tier pet' : '',
+    });
+  }
+
+  rows.sort((a, b) => b.timestamp - a.timestamp);
+  return rows;
+}
+
+function buildRecoveryDiff(allTransfers, rootInventory, sinceTimestamp = 0) {
+  // Identify suspicious one-sided drains (focus on the latest drain cluster, or sinceTimestamp)
+  const drains = allTransfers.filter(
+    t => t.suspicious && t.given.length > 0 && (sinceTimestamp > 0 ? t.timestamp >= sinceTimestamp : true)
+  );
+
+  // Find the most recent major drain cluster (within 2 hours of the newest suspicious drain)
+  const latestDrainTs = drains.length ? drains[0].timestamp : 0;
+  const clusterStart = sinceTimestamp > 0 ? sinceTimestamp : Math.max(0, latestDrainTs - 7200);
+  const clusterDrains = drains.filter(t => t.timestamp >= clusterStart);
+
+  // Count stolen quantities by item signature
+  const stolenMap = new Map();
+  for (const t of clusterDrains) {
+    for (const it of t.given) {
+      if (isDiamondsItem(it)) continue;
+      const cur = stolenMap.get(it.sig) || {
+        sig: it.sig, id: it.id, displayName: it.displayName, variant: it.variant,
+        rap: it.rap, isHighTierPet: it.isHighTierPet,
+        stolenCount: 0, stolenBy: new Set(), stolenAt: t.timestamp,
+      };
+      cur.stolenCount += it.count;
+      if (t.otherName) cur.stolenBy.add(`${t.otherName} (${t.otherUid})`);
+      cur.stolenAt = Math.max(cur.stolenAt, t.timestamp);
+      stolenMap.set(it.sig, cur);
+    }
+  }
+
+  // Count current inventory quantities by item signature
+  const invMap = new Map();
+  for (const it of rootInventory) {
+    const cur = invMap.get(it.sig) || { count: 0, createdAts: [] };
+    cur.count += it.count;
+    if (it.createdAt) cur.createdAts.push(it.createdAt);
+    invMap.set(it.sig, cur);
+  }
+
+  // Post-drain incoming transfers (anything received AFTER clusterStart)
+  const postDrainIncoming = latestDrainTs
+    ? allTransfers.filter(t => t.timestamp > latestDrainTs && t.received.length > 0)
+    : [];
+
+  const receivedBackMap = new Map();
+  for (const t of postDrainIncoming) {
+    for (const it of t.received) {
+      const cur = receivedBackMap.get(it.sig) || { count: 0, sources: new Set() };
+      cur.count += it.count;
+      cur.sources.add(`${t.otherName} (${t.otherUid})`);
+      receivedBackMap.set(it.sig, cur);
+    }
+  }
+
+  const items = [];
+  let totalStolenCount = 0;
+  let totalStolenRap = 0;
+  let recoveredCount = 0;
+  let recoveredRap = 0;
+  let stillMissingCount = 0;
+  let stillMissingRap = 0;
+
+  for (const st of stolenMap.values()) {
+    const inv = invMap.get(st.sig) || { count: 0, createdAts: [] };
+    const rb = receivedBackMap.get(st.sig) || { count: 0, sources: new Set() };
+    const inInvNow = inv.count;
+    const matchedBack = Math.min(st.stolenCount, Math.max(inInvNow, rb.count));
+    const missing = Math.max(0, st.stolenCount - matchedBack);
+
+    totalStolenCount += st.stolenCount;
+    totalStolenRap += st.stolenCount * st.rap;
+    recoveredCount += matchedBack;
+    recoveredRap += matchedBack * st.rap;
+    stillMissingCount += missing;
+    stillMissingRap += missing * st.rap;
+
+    items.push({
+      sig: st.sig,
+      displayName: st.displayName,
+      variant: st.variant,
+      rap: st.rap,
+      isHighTierPet: st.isHighTierPet,
+      stolenCount: st.stolenCount,
+      inInventoryNow: inInvNow,
+      receivedAfterDrain: rb.count,
+      missingCount: missing,
+      status: missing === 0 ? 'recovered' : matchedBack > 0 ? 'partial' : 'missing',
+      stolenBy: Array.from(st.stolenBy),
+      returnedBy: Array.from(rb.sources),
+      createdAts: inv.createdAts,
+    });
+  }
+
+  items.sort((a, b) => (b.rap * b.stolenCount) - (a.rap * a.stolenCount));
+
+  return {
+    latestDrainTs,
+    clusterStart,
+    drainTradeCount: clusterDrains.length,
+    summary: {
+      totalStolenCount,
+      totalStolenRap,
+      recoveredCount,
+      recoveredRap,
+      stillMissingCount,
+      stillMissingRap,
+      postDrainIncomingCount: postDrainIncoming.length,
+      postDrainIncomingRap: postDrainIncoming.reduce((s, t) => s + t.receivedRap, 0),
+    },
+    items,
+    postDrainIncoming,
   };
 }
 
@@ -893,6 +1160,35 @@ const server = http.createServer(async (req, res) => {
         scopes: OAUTH_SCOPES.split(' '),
         activeInvites: invites.size,
       });
+    }
+
+    // 1b. Localhost-only saved linked invites (lets /enchants/trace/ reconnect to saved 30-day tokens automatically)
+    if (req.method === 'GET' && pathname === '/api/local/invites') {
+      const addr = req.socket?.remoteAddress || '';
+      const isLoopback = addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+      if (!isLoopback) {
+        return sendJson(req, res, 403, { status: 'error', error: 'Localhost only' });
+      }
+      const list = Array.from(invites.values())
+        .filter(inv => inv.linked)
+        .map(inv => {
+          const snap = inv.cachedAccount?.results || {};
+          return {
+            inviteId: inv.inviteId,
+            ownerSecret: inv.ownerSecret,
+            label: inv.label,
+            linked: inv.linked,
+            linkedAt: inv.linkedAt,
+            expiresAt: inv.expiresAt,
+            summary: {
+              tradesCount: snap.trades?.entries?.length ?? 0,
+              boothCount: snap.booth?.entries?.length ?? 0,
+              mailCount: snap.mail?.entries?.length ?? 0,
+              inventoryCount: snap.inventory?.items?.length ?? 0,
+            },
+          };
+        });
+      return sendJson(req, res, 200, { status: 'ok', invites: list });
     }
 
     // 2. Create shareable friend invite link (zero-tunnel via static redirectUri + ntfy relay)
